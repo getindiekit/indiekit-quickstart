@@ -11,12 +11,13 @@ services:
       MONGO_URL: !reset null
       DATABASE_URL: file:/app/data/indiekit.db
     volumes:
-      - data:/app/data
+      # A bind mount, not a named volume: Indiekit runs as your own uid, and a
+      # named volume is created owned by root, so SQLite cannot create the file
+      # inside it ("unable to open database file"). `data/` is committed empty
+      # for the same reason `content/` is.
+      - ./data:/app/data
   # Clearing `depends_on` only stops Indiekit *waiting* for mongo; the service
   # would still be defined, and `docker compose up -d` with no service names
   # starts everything defined. Removing it is what makes the command above
   # honest about running no database server.
   mongo: !reset null
-
-volumes:
-  data:

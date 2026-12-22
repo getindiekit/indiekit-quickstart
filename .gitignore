@@ -18,3 +18,9 @@ content/*
 !content/media/
 content/*/*
 !content/*/.gitkeep
+
+# The SQLite database, when running with compose.sqlite.yml. Bind-mounted for
+# the same reason as content/: the directory must exist and belong to you, not
+# to root, or Indiekit cannot create the file inside it.
+data/*
+!data/.gitkeep

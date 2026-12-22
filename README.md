@@ -79,8 +79,9 @@ Caddy. A default install needs nothing else.
 docker compose -f compose.yml -f compose.sqlite.yml up -d
 ```
 
-The database is written to `/app/data/indiekit.db` inside the named `data`
-volume. `endpoint-microsub` is not supported on SQLite.
+The database is written to `data/indiekit.db` in this directory, which is
+bind-mounted so the file belongs to you. `endpoint-microsub` is not supported on
+SQLite.
 
 ## Where things live
 
