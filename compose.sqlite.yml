@@ -1,0 +1,22 @@
+# Run the stack on SQLite, with no database service at all:
+#   docker compose -f compose.yml -f compose.sqlite.yml up -d
+#
+# `!reset` clears the dependency on the mongo service, which is otherwise
+# required to be healthy before Indiekit starts. Nothing starts mongo, so
+# nothing provides it — that absence is the point of this file.
+services:
+  indiekit:
+    depends_on: !reset []
+    environment:
+      MONGO_URL: !reset null
+      DATABASE_URL: file:/app/data/indiekit.db
+    volumes:
+      - data:/app/data
+  # Clearing `depends_on` only stops Indiekit *waiting* for mongo; the service
+  # would still be defined, and `docker compose up -d` with no service names
+  # starts everything defined. Removing it is what makes the command above
+  # honest about running no database server.
+  mongo: !reset null
+
+volumes:
+  data:

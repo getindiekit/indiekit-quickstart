@@ -69,6 +69,18 @@ git pull --recurse-submodules
 docker compose up -d --build
 ```
 
+## Running on SQLite
+
+Indiekit can store posts and media in a SQLite file instead of MongoDB, so the
+stack runs as a single service. A default install needs no other database.
+
+```sh
+docker compose -f compose.yml -f compose.sqlite.yml up -d
+```
+
+The database is written to `/app/data/indiekit.db` inside the named `data`
+volume. `endpoint-microsub` is not supported on SQLite.
+
 ## Where things live
 
 - `content/` is yours: one directory per post type (`articles`, `notes`,
