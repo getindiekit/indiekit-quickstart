@@ -72,7 +72,8 @@ docker compose up -d --build
 ## Running on SQLite
 
 Indiekit can store posts and media in a SQLite file instead of MongoDB, so the
-stack runs as a single service. A default install needs no other database.
+stack runs with no database server at all — just Indiekit, the site builder and
+Caddy. A default install needs nothing else.
 
 ```sh
 docker compose -f compose.yml -f compose.sqlite.yml up -d
