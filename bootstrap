@@ -155,7 +155,7 @@ const hashPassword = (password, composeEnv) => {
        "-e", `let d = "";
 process.stdin.on("data", (c) => (d += c));
 process.stdin.on("end", () =>
-  import("bcrypt").then((m) => m.default.hash(d, 10)).then((h) => process.stdout.write(h)),
+  import("bcryptjs").then((m) => m.default.hash(d, 10)).then((h) => process.stdout.write(h)),
 );`],
       {
         encoding: "utf8",

@@ -195,7 +195,7 @@ check("the hash bootstrap writes verifies against the password", () => {
      "-e", `let d = "";
 process.stdin.on("data", (c) => (d += c));
 process.stdin.on("end", () =>
-  import("bcrypt").then((m) => m.default.hash(d, 10)).then((h) => process.stdout.write(h)),
+  import("bcryptjs").then((m) => m.default.hash(d, 10)).then((h) => process.stdout.write(h)),
 );`],
     { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], input: password, env: { ...process.env, ...composeEnv } },
   ).trim();
@@ -210,7 +210,7 @@ process.stdin.on("end", () =>
      "-e", `let d = "";
 process.stdin.on("data", (c) => (d += c));
 process.stdin.on("end", () =>
-  import("bcrypt").then((m) => m.default.compare(d, process.argv[1])).then((r) => process.stdout.write(String(r))),
+  import("bcryptjs").then((m) => m.default.compare(d, process.argv[1])).then((r) => process.stdout.write(String(r))),
 );`,
      "--", hash],
     { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], input: password, env: { ...process.env, ...composeEnv } },
@@ -418,7 +418,7 @@ check("the password hash survives Docker Compose's env interpolation", () => {
     const verified = execFileSync(
       "docker",
       ["compose", "run", "--rm", "--no-deps", "-T", "--entrypoint", "node", "indiekit",
-       "-e", 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>import("bcrypt").then(m=>m.default.compare(d,process.env.PASSWORD_SECRET)).then(r=>process.stdout.write(String(r))))'],
+       "-e", 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>import("bcryptjs").then(m=>m.default.compare(d,process.env.PASSWORD_SECRET)).then(r=>process.stdout.write(String(r))))'],
       { cwd: dir, input: password, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"],
         env: minimalEnv({ COMPOSE_FILE: "compose.yml:compose.local.yml" }) },
     ).trim();
