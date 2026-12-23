@@ -38,6 +38,13 @@ export default {
 	// Not loaded on purpose: endpoint-json-feed (the theme builds /feed.json),
 	// the six other stores and the two other presets.
 	plugins: [
+		// Listed only when a SQLite file is configured, which compose.sqlite.yml
+		// does. The loader imports every name in this array and throws on one it
+		// cannot resolve, and @indiekit/adapter-sqlite is not in the published
+		// image yet, so naming it unconditionally would stop the default stack
+		// starting. The MongoDB adapter is installed by default and so is absent
+		// here, like the endpoints above.
+		...(env.DATABASE_URL ? ["@indiekit/adapter-sqlite"] : []),
 		"@indiekit/preset-eleventy",
 		"@indiekit/store-file-system",
 		"@indiekit/post-type-repost",
