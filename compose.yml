@@ -76,7 +76,6 @@ services:
       DEMO: ${DEMO:-0}
       # The site fetches the mentions it shows itself, at build time.
       WEBMENTION_IO_TOKEN: ${WEBMENTION_IO_TOKEN:-}
-      NPM_DOWNLOADS_OFFLINE: "1"
       SPEEDLIFY_OFFLINE: "1"
       NODE_ENV: production
 
