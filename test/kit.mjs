@@ -100,7 +100,13 @@ check("the README's two steps name only files that exist", () => {
   for (const f of ["site.json", ".env.example", "compose.local.yml"]) assert.ok(readme.includes(f) && existsSync(f), `${f} named and present`);
 });
 
-import { generateSecret, deriveSiteHost, renderEnv, renderSiteJson } from "../bootstrap.lib.mjs";
+import { generateSecret, deriveSiteHost, LOOKS, renderEnv, renderSiteJson } from "../bootstrap.lib.mjs";
+import * as theme from "../site/_11ty/looks.js";
+
+check("bootstrap offers every look the theme has, its default first", () => {
+  assert.deepEqual([...LOOKS].sort(), Object.keys(theme.LOOKS).sort());
+  assert.equal(LOOKS[0], theme.DEFAULT_LOOK);
+});
 
 check("generateSecret returns 64 hex characters, different every time", () => {
   const a = generateSecret();
@@ -154,6 +160,7 @@ check("renderSiteJson writes identity, with rel=me as an array", () => {
     name: "My Site",
     description: "Hello",
     timezone: "Europe/Brussels",
+    look: "daybook",
     authorName: "Ada",
     authorUrl: "https://example.com",
     authorNote: "",
@@ -162,6 +169,7 @@ check("renderSiteJson writes identity, with rel=me as an array", () => {
   const parsed = JSON.parse(out);
   assert.equal(parsed.name, "My Site");
   assert.equal(parsed.timezone, "Europe/Brussels");
+  assert.deepEqual(parsed.theme, { look: "daybook" });
   assert.equal(parsed.author.name, "Ada");
   assert.equal(parsed.author.url, "https://example.com");
   assert.deepEqual(parsed.author.me, ["https://github.com/ada", "https://fosstodon.org/@ada"]);
@@ -356,6 +364,9 @@ check("Ctrl-D after the first prompt is handled the same way everywhere: no stac
       const { status, output } = JSON.parse(driver.stdout);
       assert.doesNotMatch(output, crashMarkers, `EOF at '${breakAt}' printed a stack trace:\n${output}`);
       assert.notEqual(status, null, `bootstrap never exited after EOF at '${breakAt}'`);
+      if (breakAt === "note") {
+        assert.equal(JSON.parse(readFileSync(join(dir, "site.json"), "utf8")).theme.look, "daybook", "the look that was chosen is not in site.json");
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

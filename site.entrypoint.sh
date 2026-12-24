@@ -10,7 +10,8 @@ export SITE_FIXTURE="/config/site.json,/tmp/site.url.json"
 # DEMO=1: a showcase anyone can boot. The theme's sample posts are seeded
 # into the store from the copy the image keeps (never overwriting a file
 # that is already there), sample posts stop being ignored, and the build
-# uses the theme's demo identity and demo webmentions instead of site.json.
+# uses the theme's demo identity and demo webmentions instead of site.json,
+# of which only the look and its settings are kept.
 if [ "${DEMO:-0}" = "1" ]; then
 	# File by file: busybox cp -n given a directory skips it whole once the
 	# destination directory exists, which every store directory does.
@@ -22,7 +23,8 @@ if [ "${DEMO:-0}" = "1" ]; then
 	done
 	unset THEME_SAMPLE_POSTS
 	export WEBMENTIONS_FIXTURE=/site/test/fixtures/webmentions-demo.json
-	export SITE_FIXTURE="/site/test/fixtures/site-demo.json,/tmp/site.url.json"
+	node -p 'JSON.stringify({ theme: JSON.parse(fs.readFileSync("/config/site.json", "utf8")).theme })' > /tmp/site.theme.json
+	export SITE_FIXTURE="/site/test/fixtures/site-demo.json,/tmp/site.theme.json,/tmp/site.url.json"
 	echo "site: demo mode, sample posts seeded into content/"
 fi
 

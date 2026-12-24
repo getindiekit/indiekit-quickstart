@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import process from "node:process";
 
-import { deriveSiteHost, escapeForCompose, generateSecret, renderEnv, renderSiteJson } from "./bootstrap.lib.mjs";
+import { deriveSiteHost, escapeForCompose, generateSecret, LOOKS, renderEnv, renderSiteJson } from "./bootstrap.lib.mjs";
 
 const force = process.argv.includes("--force");
 
@@ -207,11 +207,16 @@ if (askIdentity) {
   const name = await ask("Site name", template.name);
   const description = await ask("Description", template.description);
   const timezone = await ask("Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
+  let look;
+  while (!LOOKS.includes(look)) {
+    if (look) console.error(`  There is no look called ${look}.`);
+    look = (await ask(`Look of the site: ${LOOKS.join(", ")}`, LOOKS[0])).toLowerCase();
+  }
   const authorName = await ask("Your name", process.env.INDIEKIT_AUTHOR_NAME || "");
   const authorUrl = await ask("Your URL", siteUrl);
   const authorNote = await ask("A line about you (optional)", "");
   const authorMe = await askList("rel=me links");
-  identity = { name, description, timezone, authorName, authorUrl, authorNote, authorMe };
+  identity = { name, description, timezone, look, authorName, authorUrl, authorNote, authorMe };
 
   if (!authorName) {
     console.error(

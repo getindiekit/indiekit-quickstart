@@ -22,8 +22,8 @@ Docker host.
    docker compose up -d
    ```
 
-   `bootstrap` asks for your site URL, a password for the admin interface, and
-   who you are. It writes `.env` (filling in `.env.example`, generating the
+   `bootstrap` asks for your site URL, a password for the admin interface, who
+   you are, and which look you want (see below). It writes `.env` (filling in `.env.example`, generating the
    signing secret and hashing your password) and `site.json` (filling in
    `site.example.json` with your answers). It never overwrites either without
    `--force`.
@@ -41,6 +41,33 @@ Docker host.
    COMPOSE_FILE=compose.yml:compose.local.yml ./bootstrap
    COMPOSE_FILE=compose.yml:compose.local.yml docker compose up -d
    ```
+
+## Choose a look
+
+The theme has three designs. `bootstrap` asks which one you want; to change it
+later, edit `site.json`:
+
+```json
+"theme": { "look": "front" }
+```
+
+Then rebuild the site with `docker compose restart site`.
+
+- `blocks`, the default: solid colour panels and geometric shapes.
+
+  ![Blocks](https://raw.githubusercontent.com/getindiekit/indiekit-theme-eleventy/main/docs/blocks.webp)
+
+- `daybook`: a diary, with white pages and one large number per day.
+
+  ![Daybook](https://raw.githubusercontent.com/getindiekit/indiekit-theme-eleventy/main/docs/daybook.webp)
+
+- `front`: a dark magazine cover, with your newest photo behind your name.
+
+  ![Front page](https://raw.githubusercontent.com/getindiekit/indiekit-theme-eleventy/main/docs/front.webp)
+
+Your own colours, fonts and light or dark scheme go in the same `theme` block.
+The [theme README](https://github.com/getindiekit/indiekit-theme-eleventy#readme)
+lists every setting.
 
 ## Before the image is published
 
@@ -118,7 +145,8 @@ after bootstrapping, and give `bootstrap` a site URL carrying the same port
 To see the theme with content before you have any, set `DEMO=1` in `.env`
 (with the local try-out values above) and start the stack. The theme's
 sample posts are copied into `content/`, the site builds with the theme's
-demo identity and sample webmentions, and `site.json` is left unread. Posting
+demo identity and sample webmentions, and only the `theme` part of `site.json`
+is read, so you can try each look on the samples. Posting
 still works: sign in at `SITE_URL/posts` and your note appears next to the
 samples.
 

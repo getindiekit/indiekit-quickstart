@@ -1,5 +1,8 @@
 import { randomBytes } from "node:crypto";
 
+/** The theme's designs (site/_11ty/looks.js), its default first. */
+export const LOOKS = ["blocks", "daybook", "front"];
+
 /**
  * A signing key for JWTs. Random, never derived from the password: it signs
  * auth tokens, so anyone able to reproduce it could mint them.
@@ -63,6 +66,7 @@ export const renderSiteJson = (template, answers) => {
   site.name = answers.name;
   site.description = answers.description;
   site.timezone = answers.timezone;
+  site.theme = { ...site.theme, look: answers.look };
   site.author = {
     name: answers.authorName,
     url: answers.authorUrl,
