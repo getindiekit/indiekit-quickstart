@@ -183,19 +183,22 @@ follows your browser.
 
 ## Pages and the menu
 
-Indiekit's *page* post type is for `/about`, `/now`, `/uses`: create one
-from the editor and it is served at `/<slug>/`. Creating a page does not put
-it in the menu, and a page can stay out of the menu on purpose. To list
-pages in the rail, name their paths in `site.json`, in the order you want:
+The site comes with an About page, made from the `author` details in
+`site.json`, and a Now page, made from your recent posts. Both are in the menu.
+Create a page in Indiekit with the slug `about` or `now` and yours replaces it.
+
+Indiekit's *page* post type makes any other page, such as `/uses`: create one
+from the editor and it is served at `/<slug>/`. To choose the pages in the menu,
+name their paths in `site.json`, in the order you want:
 
 ```json
-"navigation": ["/about/", "/now/"]
+"navigation": ["/about/", "/uses/"]
 ```
 
-The site rebuilds on its own after you save. A path that is not a page you
-have created fails that build with a message naming it, so the menu can
-never hold a dead link; the build log also names any page that exists but is
-not listed.
+The menu then has exactly those pages. The site rebuilds on its own after you
+save. A path that is not a page fails that build with a message naming it, so
+the menu can never hold a dead link; the build log also names any page you wrote
+that is not in the menu.
 
 Every page you have created is listed at `SITE_URL/pages/`, in the menu or
 not, and the Collections page links there with the count.
