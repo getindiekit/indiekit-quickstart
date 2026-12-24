@@ -49,8 +49,10 @@
 		reverse_proxy indiekit:3000
 	}
 
-	# The site.
+	# The site. Rebuilt on every post, so browsers ask whether a page changed
+	# instead of guessing how long to keep it; an unchanged one costs a 304.
 	handle {
+		header Cache-Control no-cache
 		root * /srv/site
 		try_files {path} {path}/ {path}.html
 		file_server

@@ -86,6 +86,11 @@ check("Caddyfile serves uploads before proxying the media endpoint, and covers I
   }
 });
 
+check("Caddyfile makes browsers revalidate the site, so an edited post shows at once", () => {
+  const caddy = readFileSync("Caddyfile", "utf8");
+  assert.match(caddy.slice(caddy.indexOf("# The site.")), /handle \{[^}]*header Cache-Control no-cache/);
+});
+
 check("Caddyfile validates", () => {
   execFileSync("docker", ["run", "--rm", "-v", `${process.cwd()}/Caddyfile:/etc/caddy/Caddyfile:ro`, "-e", "SITE_URL=http://localhost", "caddy:2-alpine", "caddy", "validate", "--config", "/etc/caddy/Caddyfile"], { stdio: "pipe" });
 });
