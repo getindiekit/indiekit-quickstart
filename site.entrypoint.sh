@@ -7,25 +7,27 @@ set -eu
 printf '{"url":"%s","indiekit":"%s"}\n' "$SITE_URL" "$SITE_URL" > /tmp/site.url.json
 export SITE_FIXTURE="/config/site.json,/tmp/site.url.json"
 
-# DEMO=1: a showcase anyone can boot. The theme's sample posts are seeded
+# DEMO=1: a showcase anyone can boot. The theme's demo posts are seeded
 # into the store from the copy the image keeps (never overwriting a file
-# that is already there), sample posts stop being ignored, and the build
+# that is already there), demo posts stop being ignored, and the build
 # uses the theme's demo identity and demo webmentions instead of site.json,
 # of which only the look and its settings are kept.
 if [ "${DEMO:-0}" = "1" ]; then
 	# File by file: busybox cp -n given a directory skips it whole once the
 	# destination directory exists, which every store directory does.
-	for d in articles bookmarks likes notes photos replies pages audio events jams reposts rsvps videos media; do
-		for f in "/site/.demo/$d"/*; do
+	for d in articles bookmarks likes notes photos replies pages audio events jams reposts rsvps videos; do
+		for f in "/site/.demo/$d"/fixture-demo-*; do
 			[ -e "$f" ] || continue
 			[ -e "/site/content/$d/${f##*/}" ] || cp -a "$f" "/site/content/$d/"
 		done
 	done
-	unset THEME_SAMPLE_POSTS
-	export WEBMENTIONS_FIXTURE=/site/test/fixtures/webmentions-demo.json
+	export THEME_SAMPLE_POSTS=demo
+	# The demo's webmentions are for posts at the theme's own dev address.
+	sed "s|http://localhost:8080|$SITE_URL|g" /site/demo/webmentions.json > /tmp/webmentions.json
+	export WEBMENTIONS_FIXTURE=/tmp/webmentions.json
 	node -p 'JSON.stringify({ theme: JSON.parse(fs.readFileSync("/config/site.json", "utf8")).theme })' > /tmp/site.theme.json
-	export SITE_FIXTURE="/site/test/fixtures/site-demo.json,/tmp/site.theme.json,/tmp/site.url.json"
-	echo "site: demo mode, sample posts seeded into content/"
+	export SITE_FIXTURE="/site/demo/site.json,/tmp/site.theme.json,/tmp/site.url.json"
+	echo "site: demo mode, demo posts seeded into content/"
 fi
 
 # Built into a staging directory inside the output volume, then swapped in

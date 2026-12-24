@@ -66,7 +66,7 @@ Then rebuild the site with `docker compose restart site`.
   ![Front page](https://raw.githubusercontent.com/getindiekit/indiekit-theme-eleventy/main/docs/front.webp)
 
 Your own colours, fonts and light or dark scheme go in the same `theme` block.
-The [theme README](https://github.com/getindiekit/indiekit-theme-eleventy#readme)
+The [theme reference](https://github.com/getindiekit/indiekit-theme-eleventy/blob/main/docs/reference.md)
 lists every setting.
 
 ## Before the image is published
@@ -119,7 +119,7 @@ SQLite.
   there. Back it up.
 - `site/` is the theme (a git submodule). Customise your site through
   `site.json` here, or through the theme's own `_data/site.json` keys — see
-  the [theme README](https://github.com/getindiekit/indiekit-theme-eleventy#readme)
+  the [theme reference](https://github.com/getindiekit/indiekit-theme-eleventy/blob/main/docs/reference.md)
   for the full list.
 - The built site itself lives in a Docker volume, not on disk — it's
   regenerated from `content/` and the theme on every start and after every
@@ -144,8 +144,8 @@ after bootstrapping, and give `bootstrap` a site URL carrying the same port
 
 To see the theme with content before you have any, set `DEMO=1` in `.env`
 (with the local try-out values above) and start the stack. The theme's
-sample posts are copied into `content/`, the site builds with the theme's
-demo identity and sample webmentions, and only the `theme` part of `site.json`
+demo site is copied into `content/`: 41 posts of every type, with photos, a
+video and replies from other people. It builds with the demo owner's details, and only the `theme` part of `site.json`
 is read, so you can try each look on the samples. Posting
 still works: sign in at `SITE_URL/posts` and your note appears next to the
 samples.
