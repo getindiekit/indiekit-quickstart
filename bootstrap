@@ -149,13 +149,17 @@ const hashPassword = (password, composeEnv) => {
   try {
     // Password travels on stdin, never argv: /proc/<pid>/cmdline is
     // world-readable, so an argv password would leak to any local user.
+    // The hash comes from the image's own endpoint-auth, so it always has the
+    // format that version verifies: bcrypt up to Beta 32, argon2id after.
     return execFileSync(
       "docker",
       ["compose", "run", "--rm", "--no-deps", "-T", "--entrypoint", "node", "indiekit",
        "-e", `let d = "";
 process.stdin.on("data", (c) => (d += c));
 process.stdin.on("end", () =>
-  import("bcryptjs").then((m) => m.default.hash(d, 10)).then((h) => process.stdout.write(h)),
+  import("@indiekit/endpoint-auth/lib/password.js")
+    .then((m) => m.createPasswordHash(d))
+    .then((h) => process.stdout.write(h)),
 );`],
       {
         encoding: "utf8",
@@ -250,7 +254,8 @@ writeFileSync(
     SITE_URL: siteUrl,
     SITE_HOST: siteHost,
     SECRET: secret,
-    // Compose eats `$` in a .env value; a bcrypt hash is full of them.
+    // Compose eats `$` in a .env value; a bcrypt hash is full of them. An
+    // argon2id value has none, so escaping it changes nothing.
     PASSWORD_SECRET: escapeForCompose(passwordSecret),
     UID_GID: `${uid}:${gid}`,
   }),

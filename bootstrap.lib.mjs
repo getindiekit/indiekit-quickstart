@@ -31,7 +31,8 @@ export const deriveSiteHost = (siteUrl) => new URL(siteUrl).hostname;
  * substitutes it away. A bcrypt hash is full of them: `$2b$10$FzWT…` reaches
  * the container as `$2b$10/…`, several characters shorter and matching no
  * password anyone could type. Doubling each `$` is how Compose is told to
- * mean the character itself.
+ * mean the character itself. Images after Beta 32 write argon2id values,
+ * which contain no `$`, so for them this returns the value unchanged.
  *
  * Kept separate from `renderEnv`, which writes what it is given: only values
  * Compose will interpolate need this, and the caller knows which those are.

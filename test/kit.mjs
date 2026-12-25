@@ -194,8 +194,9 @@ check("bootstrap is executable and refuses to clobber an existing .env", () => {
 });
 
 check("the hash bootstrap writes verifies against the password", () => {
-  // End to end: a hash of the right shape that fails bcrypt.compare would
-  // strand a newcomer at the sign-in screen with nothing to debug.
+  // End to end: a hash of the right shape that the image cannot verify would
+  // strand a newcomer at the sign-in screen with nothing to debug. Both steps
+  // go through the image's own endpoint-auth, whichever format it uses.
   // compose.yml interpolates ${SITE_HOST} etc. to parse at all, even for
   // --no-deps on an unrelated service — supply them explicitly so this check
   // does not depend on a .env file already sitting in this working tree.
@@ -208,12 +209,14 @@ check("the hash bootstrap writes verifies against the password", () => {
      "-e", `let d = "";
 process.stdin.on("data", (c) => (d += c));
 process.stdin.on("end", () =>
-  import("bcryptjs").then((m) => m.default.hash(d, 10)).then((h) => process.stdout.write(h)),
+  import("@indiekit/endpoint-auth/lib/password.js")
+    .then((m) => m.createPasswordHash(d))
+    .then((h) => process.stdout.write(h)),
 );`],
     { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], input: password, env: { ...process.env, ...composeEnv } },
   ).trim();
 
-  assert.match(hash, /^\$2[aby]\$/, "not a bcrypt hash");
+  assert.match(hash, /^(\$2[aby]\$|argon2id:)/, "not a bcrypt or argon2id hash");
 
   // The hash is not the secret being protected, so it may stay in argv;
   // "--" keeps it from being parsed as a node flag.
@@ -223,7 +226,9 @@ process.stdin.on("end", () =>
      "-e", `let d = "";
 process.stdin.on("data", (c) => (d += c));
 process.stdin.on("end", () =>
-  import("bcryptjs").then((m) => m.default.compare(d, process.argv[1])).then((r) => process.stdout.write(String(r))),
+  import("@indiekit/endpoint-auth/lib/password.js")
+    .then((m) => ((process.env.PASSWORD_SECRET = process.argv[1]), m.verifyPassword(d)))
+    .then((r) => process.stdout.write(String(r))),
 );`,
      "--", hash],
     { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], input: password, env: { ...process.env, ...composeEnv } },
@@ -284,7 +289,7 @@ check("bootstrap succeeds on a fresh clone, with no .env yet to supply compose.y
     const env = readFileSync(join(dir, ".env"), "utf8");
     // Escaped, not raw: Compose eats a single `$`. The container-level check
   // below proves the value survives; this one proves it is written escaped.
-  assert.match(env, /^PASSWORD_SECRET=\$\$2b\$\$/m, "PASSWORD_SECRET is not an escaped bcrypt hash");
+  assert.match(env, /^PASSWORD_SECRET=(\$\$2b\$\$|argon2id:)/m, "PASSWORD_SECRET is neither an escaped bcrypt hash nor an argon2id value");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -429,12 +434,15 @@ check("the password hash survives Docker Compose's env interpolation", () => {
         env: minimalEnv({ COMPOSE_FILE: "compose.yml:compose.local.yml" }) },
     ).trim();
 
-    assert.equal(seen.length, 60, `container saw a ${seen.length}-character hash, not 60`);
+    // What bootstrap wrote, with Compose's `$$` turned back into `$`: the
+    // container must see exactly that, whatever the hash format.
+    const written = readFileSync(join(dir, ".env"), "utf8").match(/^PASSWORD_SECRET=(.*)$/m)[1].replaceAll("$$", "$");
+    assert.equal(seen, written, `container saw a ${seen.length}-character value, not the ${written.length} bootstrap wrote`);
 
     const verified = execFileSync(
       "docker",
       ["compose", "run", "--rm", "--no-deps", "-T", "--entrypoint", "node", "indiekit",
-       "-e", 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>import("bcryptjs").then(m=>m.default.compare(d,process.env.PASSWORD_SECRET)).then(r=>process.stdout.write(String(r))))'],
+       "-e", 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>import("@indiekit/endpoint-auth/lib/password.js").then(m=>m.verifyPassword(d)).then(r=>process.stdout.write(String(r))))'],
       { cwd: dir, input: password, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"],
         env: minimalEnv({ COMPOSE_FILE: "compose.yml:compose.local.yml" }) },
     ).trim();
