@@ -26,8 +26,9 @@ while True:
         break
     shown += chunk
     seen += chunk
-    if answers and seen.endswith(b": "):
-        time.sleep(0.5)  # The question is on screen a moment before it is listened to.
+    # Anywhere in it, not at the end: a cursor code can arrive with the question.
+    if answers and b": " in seen:
+        time.sleep(0.2)  # A hidden question is on screen just before it is listened to.
         os.write(fd, answers.pop(0).encode() + b"\n")
         seen = b""
 sys.stdout.write(shown.decode(errors="replace"))
