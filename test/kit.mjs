@@ -28,6 +28,10 @@ const freshClone = () => {
   return dir;
 };
 
+// Checks that run Compose here rather than in a clone share the clones' project
+// too, or each checkout this suite runs in would leave a network of its own.
+process.env.COMPOSE_PROJECT_NAME = "indiekit-quickstart-kit-test";
+
 // Only what bootstrap actually needs, not the whole ambient environment —
 // a stray SITE_HOST or SECRET already exported in the shell could mask a
 // regression that a full ...process.env would hide.
@@ -477,7 +481,7 @@ check("parseExtras takes names or none, and refuses anything else with the valid
   const two = { ...catalog, other: {} };
   assert.deepEqual(parseExtras("podroll, other,podroll", two), ["podroll", "other"]);
   assert.deepEqual(parseExtras("none", catalog), []);
-  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss/, bad);
+  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv/, bad);
 });
 
 check("extras are added to whichever Compose files are in use, and leave them as they were", () => {

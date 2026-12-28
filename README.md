@@ -83,6 +83,7 @@ docker compose up -d
 | `podroll` | [`@rmdes/indiekit-endpoint-podroll`](https://github.com/rmdes/indiekit-endpoint-podroll) | `/podroll/`: the podcasts you follow and their latest episodes. Give it your feeds at `SITE_URL/podrollapi`. |
 | `blogroll` | [`@rmdes/indiekit-endpoint-blogroll`](https://github.com/rmdes/indiekit-endpoint-blogroll) | `/blogroll/`: the blogs you follow and their latest posts. Add them at `SITE_URL/blogrollapi`. |
 | `rss` | [`@rmdes/indiekit-endpoint-rss`](https://github.com/rmdes/indiekit-endpoint-rss) | `/news/`: the latest from the feeds you follow. Add them at `SITE_URL/rssapi`. |
+| `cv` | [`@rmdes/indiekit-endpoint-cv`](https://github.com/rmdes/indiekit-endpoint-cv) | `/resume/`: your CV, ready to print. Write it at `SITE_URL/cv`. |
 
 On a new site this is the normal setup plus the plugins. On an existing one it
 changes only the extras: your password, posts and `site.json` stay as they are.
