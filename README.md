@@ -167,9 +167,9 @@ Any name ending in `.localhost` resolves to your machine in browsers and on
 most systems, and unlike plain `localhost` it can also be reached from inside
 the Indiekit container, which sign-in needs.
 
-If port 80 or 443 is already taken, set `HTTP_PORT` / `HTTPS_PORT` in `.env`
-after bootstrapping, and give `bootstrap` a site URL carrying the same port
-(e.g. `http://quickstart.localhost:8088` with `HTTP_PORT=8088`).
+If port 80 is already taken, give `bootstrap` a site URL with another port, such
+as `http://quickstart.localhost:8088`. It sets `HTTP_PORT` in `.env` to match. If
+443 is taken too, change `HTTPS_PORT` there.
 
 ## Demo
 

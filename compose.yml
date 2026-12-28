@@ -82,6 +82,10 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    # A port in SITE_URL is the one on this machine (HTTP_PORT, HTTPS_PORT).
+    # Inside the container Caddy stays on 80 and 443, so it gets the address
+    # without it.
+    command: ["sh", "-c", "export SITE_URL=$$(echo \"$$SITE_URL\" | sed -E 's|:[0-9]+/?$$||'); exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"

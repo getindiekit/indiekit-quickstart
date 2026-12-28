@@ -290,6 +290,7 @@ const uid = execFileSync("id", ["-u"]).toString().trim();
 const gid = execFileSync("id", ["-g"]).toString().trim();
 const secret = generateSecret();
 const siteHost = deriveSiteHost(siteUrl);
+const { protocol, port } = new URL(siteUrl);
 const passwordSecret = hashPassword(password, {
   SITE_URL: siteUrl,
   SITE_HOST: siteHost,
@@ -307,6 +308,7 @@ writeFileSync(
     // argon2id value has none, so escaping it changes nothing.
     PASSWORD_SECRET: escapeForCompose(passwordSecret),
     UID_GID: `${uid}:${gid}`,
+    ...(port && { [protocol === "https:" ? "HTTPS_PORT" : "HTTP_PORT"]: port }),
   })),
 );
 console.log("Wrote .env");
