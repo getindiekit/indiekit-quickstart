@@ -86,6 +86,7 @@ docker compose up -d
 | `cv` | [`@rmdes/indiekit-endpoint-cv`](https://github.com/rmdes/indiekit-endpoint-cv) | `/resume/`: your CV, ready to print. Write it at `SITE_URL/cv`. |
 | `github` | [`@rmdes/indiekit-endpoint-github`](https://github.com/rmdes/indiekit-endpoint-github) | `/code/`: your projects and latest work. Needs `GITHUB_USERNAME`; `GITHUB_TOKEN` is optional. |
 | `youtube` | [`@rmdes/indiekit-endpoint-youtube`](https://github.com/rmdes/indiekit-endpoint-youtube) | `/channel/`: your channel and latest videos. Needs `YOUTUBE_API_KEY`, which is free ([how to get one](https://github.com/rmdes/indiekit-endpoint-youtube#configuration)), and `YOUTUBE_CHANNEL_HANDLE`. |
+| `webmention-sender` | [`@rmdes/indiekit-endpoint-webmention-sender`](https://github.com/rmdes/indiekit-endpoint-webmention-sender) | Tells the sites you link to that you mentioned them, within minutes of publishing. No page; results are at `SITE_URL/webmention-sender`. Posts you published before adding it are left alone. |
 
 On a new site this is the normal setup plus the plugins. On an existing one it
 changes only the extras: your password, posts and `site.json` stay as they are.
@@ -101,8 +102,9 @@ yourself with `-f` or `COMPOSE_FILE`, add `compose.extra.yml` as the last one.
 
 With extras on, Indiekit runs from an image built here: the usual one with the
 plugins added, at the versions in `extras.json`. To move that image to the newest
-Indiekit, run `docker compose build --pull indiekit`. The site also rebuilds every
-15 minutes, because what a plugin collects changes without you posting. A plugin
+Indiekit, run `docker compose build --pull indiekit`. If one of them has a
+page, the site also rebuilds every 15 minutes, because what a plugin collects
+changes without you posting. A plugin
 that needs settings first shows an empty page until then.
 
 ## Before the image is published
