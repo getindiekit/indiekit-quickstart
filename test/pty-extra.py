@@ -6,13 +6,16 @@ Prints what the terminal showed; exits with bootstrap's own status.
 """
 import os
 import pty
+import signal
 import sys
+import time
 
 cwd, *answers = sys.argv[1:]
 pid, fd = pty.fork()
 if pid == 0:
     os.chdir(cwd)
     os.execv("./bootstrap", ["./bootstrap", "--extra", "github"])
+signal.alarm(60)  # Fail rather than hang on a question nobody answers.
 shown = seen = b""
 while True:
     try:
@@ -24,6 +27,7 @@ while True:
     shown += chunk
     seen += chunk
     if answers and seen.endswith(b": "):
+        time.sleep(0.5)  # The question is on screen a moment before it is listened to.
         os.write(fd, answers.pop(0).encode() + b"\n")
         seen = b""
 sys.stdout.write(shown.decode(errors="replace"))
