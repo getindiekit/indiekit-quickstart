@@ -532,7 +532,7 @@ check("parseExtras takes names or none, and refuses anything else with the valid
   const two = { ...catalog, other: {} };
   assert.deepEqual(parseExtras("podroll, other,podroll", two), ["podroll", "other"]);
   assert.deepEqual(parseExtras("none", catalog), []);
-  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github/, bad);
+  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github, youtube/, bad);
 });
 
 check("extras are added to whichever Compose files are in use, and leave them as they were", () => {
@@ -584,7 +584,7 @@ check("a new site with every extra gets an image that has them all, and loads th
   try {
     execFileSync("./bootstrap", ["--extra", Object.keys(catalog).join(",")], {
       cwd: dir, input: "", stdio: "pipe",
-      env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml", GITHUB_USERNAME: "ada" }),
+      env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml", GITHUB_USERNAME: "ada", YOUTUBE_API_KEY: "key", YOUTUBE_CHANNEL_HANDLE: "@ada" }),
     });
     const env = readFileSync(join(dir, ".env"), "utf8");
     assert.equal(readEnv(env, "INDIEKIT_IMAGE"), "indiekit:local");

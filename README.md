@@ -85,6 +85,7 @@ docker compose up -d
 | `rss` | [`@rmdes/indiekit-endpoint-rss`](https://github.com/rmdes/indiekit-endpoint-rss) | `/news/`: the latest from the feeds you follow. Add them at `SITE_URL/rssapi`. |
 | `cv` | [`@rmdes/indiekit-endpoint-cv`](https://github.com/rmdes/indiekit-endpoint-cv) | `/resume/`: your CV, ready to print. Write it at `SITE_URL/cv`. |
 | `github` | [`@rmdes/indiekit-endpoint-github`](https://github.com/rmdes/indiekit-endpoint-github) | `/code/`: your projects and latest work. Needs `GITHUB_USERNAME`; `GITHUB_TOKEN` is optional. |
+| `youtube` | [`@rmdes/indiekit-endpoint-youtube`](https://github.com/rmdes/indiekit-endpoint-youtube) | `/channel/`: your channel and latest videos. Needs `YOUTUBE_API_KEY`, which is free ([how to get one](https://github.com/rmdes/indiekit-endpoint-youtube#configuration)), and `YOUTUBE_CHANNEL_HANDLE`. |
 
 On a new site this is the normal setup plus the plugins. On an existing one it
 changes only the extras: your password, posts and `site.json` stay as they are.
