@@ -7,7 +7,7 @@
   },
   "blogroll": {
     "package": "@rmdes/indiekit-endpoint-blogroll",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "path": "/blogrollapi",
     "page": "/blogroll/"
   },
@@ -25,7 +25,7 @@
   },
   "github": {
     "package": "@rmdes/indiekit-endpoint-github",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "path": "/github",
     "page": "/code/",
     "settings": [
@@ -62,7 +62,7 @@
   },
   "webmention-sender": {
     "package": "@rmdes/indiekit-endpoint-webmention-sender",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "path": "/webmention-sender"
   }
 }
