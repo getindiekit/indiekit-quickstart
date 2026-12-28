@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import process from "node:process";
 
 // Node reads .env itself; the file is optional and gitignored.
@@ -23,6 +23,10 @@ const mastodon = env.MASTODON_URL && env.MASTODON_USER && env.MASTODON_ACCESS_TO
 // is gated the same way.
 const webmentionIo = env.WEBMENTION_IO_TOKEN;
 const internetArchive = env.INTERNET_ARCHIVE_ACCESS_KEY && env.INTERNET_ARCHIVE_SECRET_KEY;
+
+// Optional plugins that are not Indiekit's own. The quickstart puts this file in
+// the image it installs them in, so a name here is always a plugin that is there.
+const extras = existsSync("extras.json") ? Object.values(JSON.parse(readFileSync("extras.json", "utf8"))) : [];
 
 // Runtime comes from the official image (ghcr.io/getindiekit/indiekit) or any
 // Indiekit install that mounts this file; the theme itself installs no
@@ -59,6 +63,7 @@ export default {
 		...(bluesky ? ["@indiekit/syndicator-bluesky"] : []),
 		...(mastodon ? ["@indiekit/syndicator-mastodon"] : []),
 		...(internetArchive ? ["@indiekit/syndicator-internet-archive"] : []),
+		...extras.map((extra) => extra.package),
 	],
 	// INDIEKIT_LOCALE pins the admin interface's language (en, fr, de, …).
 	// Unset, Indiekit follows the browser's Accept-Language, which is what a

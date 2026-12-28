@@ -453,5 +453,111 @@ check("the password hash survives Docker Compose's env interpolation", () => {
   }
 });
 
+import { baseComposeFile, parseExtras, readEnv, renderExtras } from "../bootstrap.lib.mjs";
+import { EXTRA_PAGES } from "../site/_11ty/sitePages.js";
+
+const catalog = JSON.parse(readFileSync("extras.json", "utf8"));
+
+check("every extra has an exact version, an address, and a page in the theme", () => {
+  for (const [name, extra] of Object.entries(catalog)) {
+    assert.match(extra.version, /^\d+\.\d+\.\d+(-[\w.]+)?$/, name);
+    assert.match(extra.path, /^\/[a-z-]+$/, name);
+    assert.ok(name in EXTRA_PAGES, `the theme has no page for ${name}`);
+  }
+});
+
+check("a stack without extras names no extra plugin, file or address", () => {
+  const env = { ...minimalEnv(), SITE_URL: "http://localhost", SECRET: "x" };
+  const out = execFileSync("docker", ["compose", "--env-file", "/dev/null", "-f", "compose.yml", "config"], { env, stdio: "pipe" }).toString();
+  assert.doesNotMatch(out, /@rmdes|EXTRA|podroll/);
+  assert.match(out, /image: ghcr\.io\/getindiekit\/indiekit:beta/);
+});
+
+check("parseExtras takes names or none, and refuses anything else with the valid names", () => {
+  const two = { ...catalog, other: {} };
+  assert.deepEqual(parseExtras("podroll, other,podroll", two), ["podroll", "other"]);
+  assert.deepEqual(parseExtras("none", catalog), []);
+  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll/, bad);
+});
+
+check("extras are added to whichever Compose files are in use, and leave them as they were", () => {
+  const env = "SITE_URL=http://localhost\nCOMPOSE_FILE=compose.yml:compose.sqlite.yml\n";
+  const on = renderExtras(env, { names: ["podroll"], catalog, composeFile: baseComposeFile(readEnv(env, "COMPOSE_FILE")) });
+  assert.equal(readEnv(on, "COMPOSE_FILE"), "compose.yml:compose.sqlite.yml:compose.extra.yml");
+  assert.equal(readEnv(on, "EXTRA_PATHS"), "/podrollapi*");
+  const composeFile = baseComposeFile(readEnv(on, "COMPOSE_FILE"));
+  assert.equal(readEnv(renderExtras(on, { names: [], catalog, composeFile }), "COMPOSE_FILE"), "compose.yml:compose.sqlite.yml");
+  assert.equal(baseComposeFile(undefined, true), "compose.yml:compose.override.yml");
+});
+
+check("--extra changes an existing site's extras and nothing else, and none undoes it", () => {
+  const dir = freshClone();
+  const run = (...args) => spawnSync("./bootstrap", args, { cwd: dir, encoding: "utf8", input: "", env: minimalEnv() });
+  const read = (file) => readFileSync(join(dir, file), "utf8");
+  try {
+    const before = "SITE_URL=http://localhost\nSECRET=keep\nPASSWORD_SECRET=$$2b$$keep\n";
+    writeFileSync(join(dir, ".env"), before);
+    const site = read("site.json");
+
+    const unknown = run("--extra", "podrol");
+    assert.equal(unknown.status, 1);
+    assert.match(unknown.stderr, /no extra called podrol\. Choose from: podroll/);
+    assert.equal(read(".env"), before, "an unknown name wrote to .env");
+
+    for (const args of [["--extra", "podroll"], ["--extra=podroll"]]) {
+      const added = run(...args);
+      assert.equal(added.status, 0, added.stderr);
+      assert.ok(read(".env").startsWith(before), "a line that was there changed");
+      assert.equal(readEnv(read(".env"), "COMPOSE_FILE"), "compose.yml:compose.extra.yml");
+    }
+    const config = execFileSync("docker", ["compose", "config"], { cwd: dir, env: minimalEnv(), stdio: "pipe" }).toString();
+    assert.match(config, /INDIEKIT_IMAGE: ghcr\.io\/getindiekit\/indiekit:beta/);
+    assert.doesNotMatch(config, /image: ghcr/, "the build would be saved under the official image's name");
+    assert.match(config, /EXTRA_PATHS: \/podrollapi\*/);
+
+    assert.equal(run("--extra", "none").status, 0);
+    assert.equal(read(".env"), before);
+    assert.equal(read("site.json"), site);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+check("a new site with an extra gets an image that has it, and loads it", () => {
+  const dir = freshClone();
+  const compose = (...args) => execFileSync("docker", ["compose", ...args], { cwd: dir, encoding: "utf8", stdio: "pipe", env: minimalEnv() });
+  try {
+    execFileSync("./bootstrap", ["--extra", "podroll"], {
+      cwd: dir, input: "", stdio: "pipe",
+      env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml" }),
+    });
+    const env = readFileSync(join(dir, ".env"), "utf8");
+    assert.equal(readEnv(env, "INDIEKIT_IMAGE"), "indiekit:local");
+
+    compose("build", "indiekit");
+    const plugins = compose("run", "--rm", "--no-deps", "-T", "--entrypoint", "node", "indiekit", "-e", `
+      const { default: config } = await import("/app/indiekit.config.js");
+      const { version } = JSON.parse(fs.readFileSync("node_modules/${catalog.podroll.package}/package.json", "utf8"));
+      await import("${catalog.podroll.package}");
+      console.log(config.plugins.at(-1) + "@" + version);`);
+    assert.equal(plugins.trim().split("\n").at(-1), `${catalog.podroll.package}@${catalog.podroll.version}`);
+
+    // A new password on a site with extras: the extras stay, and the hash is only a hash.
+    execFileSync("./bootstrap", ["--force"], { cwd: dir, input: "", stdio: "pipe", env: minimalEnv({ INDIEKIT_PASSWORD: "another-one" }) });
+    const replaced = readFileSync(join(dir, ".env"), "utf8");
+    assert.equal(readEnv(replaced, "EXTRAS"), "podroll");
+    assert.match(readEnv(replaced, "PASSWORD_SECRET"), /^(\$\$2b\$\$|argon2id:)\S+$/);
+    assert.notEqual(readEnv(replaced, "PASSWORD_SECRET"), readEnv(env, "PASSWORD_SECRET"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+check("Caddy sends an extra's address to Indiekit, and only when it is in use", () => {
+  const adapt = (paths) => execFileSync("docker", ["run", "--rm", "-v", `${process.cwd()}/Caddyfile:/etc/caddy/Caddyfile:ro`, "-e", "SITE_URL=http://localhost", ...(paths ? ["-e", `EXTRA_PATHS=${paths}`] : []), "caddy:2-alpine", "caddy", "adapt", "--config", "/etc/caddy/Caddyfile"], { stdio: "pipe" }).toString();
+  assert.equal(adapt("/podrollapi* /other*").match(/"\/offline","\/\.well-known\/oauth-authorization-server","\/podrollapi\*","\/other\*"\]/g)?.length, 2);
+  assert.doesNotMatch(adapt(), /podroll|EXTRA/);
+});
+
 console.log(`\n${failed === 0 ? "all checks passed" : failed + " failed"}`);
 process.exit(failed ? 1 : 0);

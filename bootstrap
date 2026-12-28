@@ -3,10 +3,14 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import process from "node:process";
+import { parseArgs } from "node:util";
 
-import { deriveSiteHost, escapeForCompose, generateSecret, LOOKS, renderEnv, renderSiteJson } from "./bootstrap.lib.mjs";
+import { baseComposeFile, deriveSiteHost, escapeForCompose, generateSecret, LOOKS, parseExtras, readEnv, renderEnv, renderExtras, renderSiteJson } from "./bootstrap.lib.mjs";
 
-const force = process.argv.includes("--force");
+const { force, extra } = parseArgs({
+  strict: false,
+  options: { force: { type: "boolean" }, extra: { type: "string", multiple: true } },
+}).values;
 
 const fail = (message) => {
   console.error(message);
@@ -17,6 +21,43 @@ if (!existsSync("compose.yml")) {
   fail("Run ./bootstrap from the indiekit-quickstart repo root (no compose.yml here).");
 }
 
+const catalog = JSON.parse(readFileSync("extras.json", "utf8"));
+const currentEnv = existsSync(".env") ? readFileSync(".env", "utf8") : "";
+
+// Without --extra, the extras already in use stay.
+let extras;
+try {
+  const answer = extra?.map((name) => (name === true ? "" : name)).join(",");
+  extras = parseExtras(answer ?? readEnv(currentEnv, "EXTRAS") ?? "none", catalog);
+} catch (error) {
+  fail(error.message);
+}
+
+// Commands here run without the extras' file: Compose would build their image
+// first, and print that build into the output being read.
+const composeFile = baseComposeFile(
+  process.env.COMPOSE_FILE ?? readEnv(currentEnv, "COMPOSE_FILE"),
+  existsSync("compose.override.yml"),
+);
+
+const withExtras = (env) => {
+  if (extras.length === 0 && !readEnv(currentEnv, "EXTRAS")) return env;
+
+  // The image extras are added to is whichever one those files name.
+  let image;
+  if (extras.length > 0) {
+    const config = execFileSync("docker", ["compose", "config", "--format", "json"], {
+      encoding: "utf8",
+      stdio: "pipe",
+      env: { ...process.env, COMPOSE_FILE: composeFile },
+    });
+    ({ image } = JSON.parse(config).services.indiekit);
+    if (readFileSync("compose.yml", "utf8").includes(`image: ${image}\n`)) image = undefined;
+  }
+
+  return renderExtras(env, { names: extras, catalog, composeFile, image });
+};
+
 // Both halves matter, and only one of them is obvious. A new SECRET signs you
 // out; a new PASSWORD_SECRET means the password you had no longer opens the
 // site. Warning about sessions alone reads as "you will need to sign in
@@ -24,7 +65,7 @@ if (!existsSync("compose.yml")) {
 const REPLACE_WARNING =
   "Replacing .env writes a new SECRET and a new password hash: every session and token already issued stops working, and the admin password becomes the one you enter now.";
 
-if (existsSync(".env")) {
+if (existsSync(".env") && !(extra && !force)) {
   if (!force) {
     fail(`.env already exists. Bootstrap will not overwrite it.\n${REPLACE_WARNING}\nPass --force to replace it.`);
   }
@@ -36,6 +77,14 @@ try {
   execFileSync("docker", ["compose", "version"], { stdio: "pipe" });
 } catch {
   fail("Docker does not appear to be running. Start it and try again.");
+}
+
+// An existing site changes its extras and nothing else: the password, the secret
+// and site.json stay as they are.
+if (currentEnv && extra && !force) {
+  writeFileSync(".env", withExtras(currentEnv));
+  console.log(`Extras: ${extras.join(", ") || "none"}. Wrote .env\nApply it with: docker compose up -d`);
+  process.exit();
 }
 
 const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -169,7 +218,7 @@ process.stdin.on("end", () =>
         // all, even for --no-deps on an unrelated service. There is no .env
         // yet — writing it is what this call is a step towards — so those
         // variables must be supplied here directly.
-        env: { ...process.env, ...composeEnv },
+        env: { ...process.env, COMPOSE_FILE: composeFile, ...composeEnv },
       },
     ).trim();
   } catch (error) {
@@ -250,7 +299,7 @@ const passwordSecret = hashPassword(password, {
 
 writeFileSync(
   ".env",
-  renderEnv(readFileSync(".env.example", "utf8"), {
+  withExtras(renderEnv(readFileSync(".env.example", "utf8"), {
     SITE_URL: siteUrl,
     SITE_HOST: siteHost,
     SECRET: secret,
@@ -258,7 +307,7 @@ writeFileSync(
     // argon2id value has none, so escaping it changes nothing.
     PASSWORD_SECRET: escapeForCompose(passwordSecret),
     UID_GID: `${uid}:${gid}`,
-  }),
+  })),
 );
 console.log("Wrote .env");
 

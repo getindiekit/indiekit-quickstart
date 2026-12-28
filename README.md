@@ -69,6 +69,34 @@ Your own colours, fonts and light or dark scheme go in the same `theme` block.
 The [theme reference](https://github.com/getindiekit/indiekit-theme-eleventy/blob/main/docs/reference.md)
 lists every setting.
 
+## Add optional plugins
+
+The stack has Indiekit's own plugins only. Others can be added by name:
+
+```sh
+./bootstrap --extra podroll
+docker compose up -d
+```
+
+| Name | Plugin | What you get |
+|---|---|---|
+| `podroll` | [`@rmdes/indiekit-endpoint-podroll`](https://github.com/rmdes/indiekit-endpoint-podroll) | `/podroll/`: the podcasts you follow and their latest episodes. Give it your feeds at `SITE_URL/podrollapi`. |
+
+On a new site this is the normal setup plus the plugins. On an existing one it
+changes only the extras: your password, posts and `site.json` stay as they are.
+Name several with commas; the list you give replaces the one in use, and
+`--extra none` removes them all.
+
+`bootstrap` writes your choice to `.env`, with the Compose files to use, so a
+plain `docker compose up -d` is enough from then on. If you name the files
+yourself with `-f` or `COMPOSE_FILE`, add `compose.extra.yml` as the last one.
+
+With extras on, Indiekit runs from an image built here: the usual one with the
+plugins added, at the versions in `extras.json`. To move that image to the newest
+Indiekit, run `docker compose build --pull indiekit`. The site also rebuilds every
+15 minutes, because what a plugin collects changes without you posting. A plugin
+that needs settings first shows an empty page until then.
+
 ## Before the image is published
 
 `ghcr.io/getindiekit/indiekit:beta` is what `compose.yml` expects. Until it's
@@ -79,6 +107,9 @@ point the stack at it with the local override:
 docker build -f /path/to/getindiekit/indiekit/docker/Dockerfile -t indiekit:local /path/to/getindiekit/indiekit
 docker compose -f compose.yml -f compose.local.yml up -d
 ```
+
+With `COMPOSE_FILE` set as above, `./bootstrap --extra` remembers those files too;
+after it, start the stack with a plain `docker compose up -d`.
 
 `compose.local.yml` swaps the `indiekit` service's image for `indiekit:local`
 and changes nothing else.
@@ -206,6 +237,7 @@ every post type (article, note, photo, bookmark, like, reply, repost, RSVP,
 event, jam, audio, video, page), every default endpoint, plus Microsub and
 webmention.io. The three syndicators (Bluesky, Mastodon, Internet Archive)
 switch on when their credentials are set in `.env`; see `.env.example`.
+Plugins that are not Indiekit's own are left to you: see "Add optional plugins".
 `INDIEKIT_LOCALE=en` there pins the admin interface's language; empty, it
 follows your browser.
 
