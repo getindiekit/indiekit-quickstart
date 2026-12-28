@@ -477,7 +477,7 @@ check("parseExtras takes names or none, and refuses anything else with the valid
   const two = { ...catalog, other: {} };
   assert.deepEqual(parseExtras("podroll, other,podroll", two), ["podroll", "other"]);
   assert.deepEqual(parseExtras("none", catalog), []);
-  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll/, bad);
+  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss/, bad);
 });
 
 check("extras are added to whichever Compose files are in use, and leave them as they were", () => {
@@ -523,11 +523,11 @@ check("--extra changes an existing site's extras and nothing else, and none undo
   }
 });
 
-check("a new site with an extra gets an image that has it, and loads it", () => {
+check("a new site with every extra gets an image that has them all, and loads them", () => {
   const dir = freshClone();
   const compose = (...args) => execFileSync("docker", ["compose", ...args], { cwd: dir, encoding: "utf8", stdio: "pipe", env: minimalEnv() });
   try {
-    execFileSync("./bootstrap", ["--extra", "podroll"], {
+    execFileSync("./bootstrap", ["--extra", Object.keys(catalog).join(",")], {
       cwd: dir, input: "", stdio: "pipe",
       env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml" }),
     });
@@ -537,15 +537,18 @@ check("a new site with an extra gets an image that has it, and loads it", () => 
     compose("build", "indiekit");
     const plugins = compose("run", "--rm", "--no-deps", "-T", "--entrypoint", "node", "indiekit", "-e", `
       const { default: config } = await import("/app/indiekit.config.js");
-      const { version } = JSON.parse(fs.readFileSync("node_modules/${catalog.podroll.package}/package.json", "utf8"));
-      await import("${catalog.podroll.package}");
-      console.log(config.plugins.at(-1) + "@" + version);`);
-    assert.equal(plugins.trim().split("\n").at(-1), `${catalog.podroll.package}@${catalog.podroll.version}`);
+      const loaded = [];
+      for (const name of config.plugins.filter((name) => name.startsWith("@rmdes/"))) {
+        await import(name);
+        loaded.push(name + "@" + JSON.parse(fs.readFileSync("node_modules/" + name + "/package.json", "utf8")).version);
+      }
+      console.log(loaded.join(" "));`);
+    assert.equal(plugins.trim().split("\n").at(-1), Object.values(catalog).map((extra) => `${extra.package}@${extra.version}`).join(" "));
 
     // A new password on a site with extras: the extras stay, and the hash is only a hash.
     execFileSync("./bootstrap", ["--force"], { cwd: dir, input: "", stdio: "pipe", env: minimalEnv({ INDIEKIT_PASSWORD: "another-one" }) });
     const replaced = readFileSync(join(dir, ".env"), "utf8");
-    assert.equal(readEnv(replaced, "EXTRAS"), "podroll");
+    assert.equal(readEnv(replaced, "EXTRAS"), Object.keys(catalog).join(","));
     assert.match(readEnv(replaced, "PASSWORD_SECRET"), /^(\$\$2b\$\$|argon2id:)\S+$/);
     assert.notEqual(readEnv(replaced, "PASSWORD_SECRET"), readEnv(env, "PASSWORD_SECRET"));
   } finally {
