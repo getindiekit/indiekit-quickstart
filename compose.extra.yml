@@ -13,6 +13,10 @@ services:
     # Build on every `up`, or a change of extras would keep the old image. It
     # takes a second when nothing changed.
     pull_policy: build
+    # The settings extras ask for (extras.json). The plugins read them themselves.
+    environment:
+      GITHUB_USERNAME: ${GITHUB_USERNAME:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
 
   site:
     environment:

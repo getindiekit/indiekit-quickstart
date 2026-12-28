@@ -18,5 +18,22 @@
     "package": "@rmdes/indiekit-endpoint-cv",
     "version": "1.2.0",
     "path": "/cv"
+  },
+  "github": {
+    "package": "@rmdes/indiekit-endpoint-github",
+    "version": "1.4.0",
+    "path": "/github",
+    "settings": [
+      {
+        "name": "GITHUB_USERNAME",
+        "question": "GitHub username",
+        "required": true
+      },
+      {
+        "name": "GITHUB_TOKEN",
+        "question": "GitHub token (optional, raises GitHub's limit of 60 requests an hour)",
+        "secret": true
+      }
+    ]
   }
 }

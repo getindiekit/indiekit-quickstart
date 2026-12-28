@@ -457,7 +457,7 @@ check("the password hash survives Docker Compose's env interpolation", () => {
   }
 });
 
-import { baseComposeFile, parseExtras, readEnv, renderExtras } from "../bootstrap.lib.mjs";
+import { baseComposeFile, missingSettings, parseExtras, readEnv, renderExtras } from "../bootstrap.lib.mjs";
 import { EXTRA_PAGES } from "../site/_11ty/sitePages.js";
 
 const catalog = JSON.parse(readFileSync("extras.json", "utf8"));
@@ -467,6 +467,57 @@ check("every extra has an exact version, an address, and a page in the theme", (
     assert.match(extra.version, /^\d+\.\d+\.\d+(-[\w.]+)?$/, name);
     assert.match(extra.path, /^\/[a-z-]+$/, name);
     assert.ok(name in EXTRA_PAGES, `the theme has no page for ${name}`);
+  }
+});
+
+check("every setting an extra asks for reaches Indiekit", () => {
+  const compose = readFileSync("compose.extra.yml", "utf8");
+  for (const { name } of missingSettings("", Object.keys(catalog), catalog)) assert.ok(compose.includes(`${name}: \${${name}:-}`), name);
+});
+
+check("a setting is asked for until it is answered; an optional one may be empty", () => {
+  const names = (env) => missingSettings(env, ["github"], catalog).map(({ name }) => name);
+  assert.deepEqual(names(""), ["GITHUB_USERNAME", "GITHUB_TOKEN"]);
+  assert.deepEqual(names("GITHUB_USERNAME=\nGITHUB_TOKEN=\n"), ["GITHUB_USERNAME"]);
+  assert.deepEqual(names("GITHUB_USERNAME=ada\nGITHUB_TOKEN=\n"), []);
+});
+
+check("bootstrap asks for an extra's settings, hides the secret, and asks once", () => {
+  const dir = freshClone();
+  // On a terminal, with a token in the shell that must not be taken unseen.
+  const ask = (...answers) => spawnSync("python3", [join(process.cwd(), "test", "pty-extra.py"), dir, ...answers], { encoding: "utf8", env: minimalEnv({ GITHUB_TOKEN: "from-the-shell" }) });
+  try {
+    writeFileSync(join(dir, ".env"), "SITE_URL=http://localhost\n");
+    const first = ask("", "ada", "s3cret$x");
+    assert.equal(first.status, 0, first.stdout + first.stderr);
+    assert.equal(first.stdout.match(/GitHub username: /g).length, 2, "a required setting was left empty");
+    assert.ok(!first.stdout.includes("s3cret"), "the token was shown");
+    const env = readFileSync(join(dir, ".env"), "utf8");
+    assert.equal(readEnv(env, "GITHUB_USERNAME"), "ada");
+    assert.equal(readEnv(env, "GITHUB_TOKEN"), "s3cret$$x");
+    const again = ask();
+    assert.equal(again.status, 0, again.stdout + again.stderr);
+    assert.ok(!again.stdout.includes("GitHub"), "asked twice");
+    assert.equal(readFileSync(join(dir, ".env"), "utf8"), env);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+check("without a terminal, a missing setting stops before anything is written", () => {
+  const dir = freshClone();
+  const run = (extra) => spawnSync("./bootstrap", ["--extra", "github"], { cwd: dir, encoding: "utf8", input: "", env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml", ...extra }) });
+  try {
+    const site = readFileSync(join(dir, "site.json"), "utf8");
+    const missing = run();
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /GITHUB_USERNAME is needed/);
+    assert.ok(!existsSync(join(dir, ".env")), "wrote .env");
+    assert.equal(readFileSync(join(dir, "site.json"), "utf8"), site);
+    assert.equal(run({ GITHUB_USERNAME: "ada" }).status, 0);
+    assert.equal(readEnv(readFileSync(join(dir, ".env"), "utf8"), "GITHUB_USERNAME"), "ada");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -481,7 +532,7 @@ check("parseExtras takes names or none, and refuses anything else with the valid
   const two = { ...catalog, other: {} };
   assert.deepEqual(parseExtras("podroll, other,podroll", two), ["podroll", "other"]);
   assert.deepEqual(parseExtras("none", catalog), []);
-  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv/, bad);
+  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github/, bad);
 });
 
 check("extras are added to whichever Compose files are in use, and leave them as they were", () => {
@@ -533,7 +584,7 @@ check("a new site with every extra gets an image that has them all, and loads th
   try {
     execFileSync("./bootstrap", ["--extra", Object.keys(catalog).join(",")], {
       cwd: dir, input: "", stdio: "pipe",
-      env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml" }),
+      env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml", GITHUB_USERNAME: "ada" }),
     });
     const env = readFileSync(join(dir, ".env"), "utf8");
     assert.equal(readEnv(env, "INDIEKIT_IMAGE"), "indiekit:local");
@@ -552,6 +603,7 @@ check("a new site with every extra gets an image that has them all, and loads th
     // A new password on a site with extras: the extras stay, and the hash is only a hash.
     execFileSync("./bootstrap", ["--force"], { cwd: dir, input: "", stdio: "pipe", env: minimalEnv({ INDIEKIT_PASSWORD: "another-one" }) });
     const replaced = readFileSync(join(dir, ".env"), "utf8");
+    assert.equal(readEnv(replaced, "GITHUB_USERNAME"), "ada");
     assert.equal(readEnv(replaced, "EXTRAS"), Object.keys(catalog).join(","));
     assert.match(readEnv(replaced, "PASSWORD_SECRET"), /^(\$\$2b\$\$|argon2id:)\S+$/);
     assert.notEqual(readEnv(replaced, "PASSWORD_SECRET"), readEnv(env, "PASSWORD_SECRET"));

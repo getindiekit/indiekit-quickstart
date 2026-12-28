@@ -5,7 +5,7 @@ import { createInterface } from "node:readline/promises";
 import process from "node:process";
 import { parseArgs } from "node:util";
 
-import { baseComposeFile, deriveSiteHost, escapeForCompose, generateSecret, LOOKS, parseExtras, readEnv, renderEnv, renderExtras, renderSiteJson } from "./bootstrap.lib.mjs";
+import { baseComposeFile, deriveSiteHost, escapeForCompose, generateSecret, LOOKS, missingSettings, parseExtras, readEnv, renderEnv, renderExtras, renderSiteJson } from "./bootstrap.lib.mjs";
 
 const { force, extra } = parseArgs({
   strict: false,
@@ -79,14 +79,6 @@ try {
   fail("Docker does not appear to be running. Start it and try again.");
 }
 
-// An existing site changes its extras and nothing else: the password, the secret
-// and site.json stay as they are.
-if (currentEnv && extra && !force) {
-  writeFileSync(".env", withExtras(currentEnv));
-  console.log(`Extras: ${extras.join(", ") || "none"}. Wrote .env\nApply it with: docker compose up -d`);
-  process.exit();
-}
-
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 
 // Every prompt goes through rawQuestion, so there is exactly one place that
@@ -143,6 +135,50 @@ const askList = async (question) => {
   return items;
 };
 
+// Mute keystroke echo for one prompt. readline/promises has no
+// _writeToOutput hook to override (that trick is classic callback-style
+// readline only) so intercept the output stream's write() instead,
+// restoring it in a finally — including on throw, e.g. Ctrl-D mid-prompt.
+const askHidden = async (prompt) => {
+  const output = rl.output;
+  const originalWrite = output.write.bind(output);
+  originalWrite(prompt);
+  let muted = true;
+  output.write = (chunk, ...args) => (muted ? true : originalWrite(chunk, ...args));
+  try {
+    return await rawQuestion("");
+  } finally {
+    muted = false;
+    output.write = originalWrite;
+    originalWrite("\n");
+  }
+};
+
+// What the chosen extras need to know, as lines for .env. Without a terminal the
+// answers come from environment variables of the same names. With one it asks:
+// a GITHUB_TOKEN that happens to be in the shell is not taken unseen.
+const askSettings = async () => {
+  const answers = {};
+  for (const { name, question, required, secret } of missingSettings(currentEnv, extras, catalog)) {
+    let answer = process.stdin.isTTY ? "" : (process.env[name] ?? "").trim();
+    try {
+      while (process.stdin.isTTY) {
+        answer = (await (secret ? askHidden : rawQuestion)(`${question}: `)).trim();
+        if (answer || !required) break;
+      }
+    } catch (error) {
+      if (!(error instanceof Eof)) throw error;
+    }
+    if (required && !answer) fail(`\n${name} is needed (${question}). Nothing was written.`);
+    answers[name] = escapeForCompose(answer);
+  }
+  // Those already answered are kept when .env is written anew.
+  for (const { name } of missingSettings("", extras, catalog)) {
+    answers[name] ??= readEnv(currentEnv, name) ?? "";
+  }
+  return answers;
+};
+
 const readPassword = async () => {
   if (!process.stdin.isTTY) {
     const fromEnvironment = process.env.INDIEKIT_PASSWORD;
@@ -154,25 +190,6 @@ const readPassword = async () => {
     }
     return fromEnvironment;
   }
-
-  // Mute keystroke echo for one prompt. readline/promises has no
-  // _writeToOutput hook to override (that trick is classic callback-style
-  // readline only) so intercept the output stream's write() instead,
-  // restoring it in a finally — including on throw, e.g. Ctrl-D mid-prompt.
-  const askHidden = async (prompt) => {
-    const output = rl.output;
-    const originalWrite = output.write.bind(output);
-    originalWrite(prompt);
-    let muted = true;
-    output.write = (chunk, ...args) => (muted ? true : originalWrite(chunk, ...args));
-    try {
-      return await rawQuestion("");
-    } finally {
-      muted = false;
-      output.write = originalWrite;
-      originalWrite("\n");
-    }
-  };
 
   try {
     for (;;) {
@@ -235,6 +252,14 @@ process.stdin.on("end", () =>
 // hashed — a failed or abandoned run must never leave .env written without
 // a matching site.json, or vice versa.
 
+// An existing site changes its extras and nothing else: the password, the secret
+// and site.json stay as they are.
+if (currentEnv && extra && !force) {
+  writeFileSync(".env", withExtras(renderEnv(currentEnv, await askSettings())));
+  console.log(`Extras: ${extras.join(", ") || "none"}. Wrote .env\nApply it with: docker compose up -d`);
+  process.exit();
+}
+
 let siteUrl;
 while (siteUrl === undefined) {
   const answer = await ask("Site URL", process.env.INDIEKIT_SITE_URL || "http://quickstart.localhost");
@@ -281,6 +306,8 @@ if (askIdentity) {
   }
 }
 
+const settings = await askSettings();
+
 rl.close();
 
 // --- Everything needed is now in hand. Hash the password — the one
@@ -308,6 +335,7 @@ writeFileSync(
     // argon2id value has none, so escaping it changes nothing.
     PASSWORD_SECRET: escapeForCompose(passwordSecret),
     UID_GID: `${uid}:${gid}`,
+    ...settings,
     ...(port && { [protocol === "https:" ? "HTTPS_PORT" : "HTTP_PORT"]: port }),
   })),
 );

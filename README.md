@@ -84,9 +84,13 @@ docker compose up -d
 | `blogroll` | [`@rmdes/indiekit-endpoint-blogroll`](https://github.com/rmdes/indiekit-endpoint-blogroll) | `/blogroll/`: the blogs you follow and their latest posts. Add them at `SITE_URL/blogrollapi`. |
 | `rss` | [`@rmdes/indiekit-endpoint-rss`](https://github.com/rmdes/indiekit-endpoint-rss) | `/news/`: the latest from the feeds you follow. Add them at `SITE_URL/rssapi`. |
 | `cv` | [`@rmdes/indiekit-endpoint-cv`](https://github.com/rmdes/indiekit-endpoint-cv) | `/resume/`: your CV, ready to print. Write it at `SITE_URL/cv`. |
+| `github` | [`@rmdes/indiekit-endpoint-github`](https://github.com/rmdes/indiekit-endpoint-github) | `/code/`: your projects and latest work. Needs `GITHUB_USERNAME`; `GITHUB_TOKEN` is optional. |
 
 On a new site this is the normal setup plus the plugins. On an existing one it
 changes only the extras: your password, posts and `site.json` stay as they are.
+It asks for what a plugin needs to know, such as your GitHub username, and keeps
+the answers in `.env`. In a script, set the variables in the table instead.
+
 Name several with commas; the list you give replaces the one in use, and
 `--extra none` removes them all.
 

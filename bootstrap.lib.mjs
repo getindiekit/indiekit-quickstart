@@ -92,6 +92,19 @@ const EXTRA_COMMENT = "# Optional plugins. ./bootstrap --extra writes these line
 export const readEnv = (env, key) => env.match(new RegExp(`^${key}=(.+)$`, "m"))?.[1];
 
 /**
+ * The settings the chosen extras still need an answer for. One that may be left
+ * empty counts as answered once it is in .env.
+ * @param {string} env - Contents of .env
+ * @param {Array<string>} names - Chosen extras
+ * @param {object} catalog - Contents of extras.json
+ * @returns {Array<object>} Settings, as listed in extras.json
+ */
+export const missingSettings = (env, names, catalog) =>
+  names
+    .flatMap((name) => catalog[name].settings ?? [])
+    .filter(({ name, required }) => !new RegExp(`^${name}=${required ? "." : ""}`, "m").test(env));
+
+/**
  * The extras named on the command line
  * @param {string} answer - Comma-separated names, or `none`
  * @param {object} catalog - Contents of extras.json
