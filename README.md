@@ -102,10 +102,10 @@ yourself with `-f` or `COMPOSE_FILE`, add `compose.extra.yml` as the last one.
 
 With extras on, Indiekit runs from an image built here: the usual one with the
 plugins added, at the versions in `extras.json`. To move that image to the newest
-Indiekit, run `docker compose build --pull indiekit`. If one of them has a
-page, the site also rebuilds every 15 minutes, because what a plugin collects
-changes without you posting. A plugin
-that needs settings first shows an empty page until then.
+Indiekit, run `docker compose build --pull indiekit`. If an extra has a page, the
+site also rebuilds every 15 minutes, because what a plugin collects changes
+without you posting. A plugin that needs settings first shows an empty page until
+then.
 
 ## Before the image is published
 
