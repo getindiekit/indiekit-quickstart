@@ -28,6 +28,10 @@ const freshClone = () => {
   return dir;
 };
 
+// Checks that run Compose here rather than in a clone share the clones' project
+// too, or each checkout this suite runs in would leave a network of its own.
+process.env.COMPOSE_PROJECT_NAME = "indiekit-quickstart-kit-test";
+
 // Only what bootstrap actually needs, not the whole ambient environment —
 // a stray SITE_HOST or SECRET already exported in the shell could mask a
 // regression that a full ...process.env would hide.
