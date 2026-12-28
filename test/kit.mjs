@@ -559,5 +559,23 @@ check("Caddy sends an extra's address to Indiekit, and only when it is in use", 
   assert.doesNotMatch(adapt(), /podroll|EXTRA/);
 });
 
+check("a site address with a port answers on that port", () => {
+  const dir = freshClone();
+  const env = minimalEnv({ COMPOSE_FILE: "compose.yml:compose.local.yml" });
+  try {
+    execFileSync("./bootstrap", { cwd: dir, input: "", stdio: "pipe", env: { ...env, INDIEKIT_PASSWORD: "abcdefgh", INDIEKIT_SITE_URL: "http://quickstart.localhost:8088" } });
+    const file = readFileSync(join(dir, ".env"), "utf8");
+    assert.equal(readEnv(file, "HTTP_PORT"), "8088");
+    writeFileSync(join(dir, ".env"), file.replace(/^HTTPS_PORT=.*/m, "HTTPS_PORT=8449"));
+    execFileSync("docker", ["compose", "up", "-d", "--no-deps", "caddy"], { cwd: dir, stdio: "pipe", env });
+    // An empty site, so a 404: what matters is that Caddy is the one answering.
+    const headers = execFileSync("curl", ["-sSI", "--retry", "5", "--retry-all-errors", "--retry-delay", "1", "--resolve", "quickstart.localhost:8088:127.0.0.1", "http://quickstart.localhost:8088/"], { encoding: "utf8", stdio: "pipe" });
+    assert.match(headers, /^HTTP\/1\.1 404[\s\S]*server: caddy/i);
+  } finally {
+    spawnSync("docker", ["compose", "down", "-v"], { cwd: dir, stdio: "pipe", env });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 console.log(`\n${failed === 0 ? "all checks passed" : failed + " failed"}`);
 process.exit(failed ? 1 : 0);
