@@ -462,11 +462,11 @@ import { EXTRA_PAGES } from "../site/_11ty/sitePages.js";
 
 const catalog = JSON.parse(readFileSync("extras.json", "utf8"));
 
-check("every extra has an exact version, an address, and a page in the theme", () => {
+check("every extra has an exact version and an address, and its page is one the theme has", () => {
   for (const [name, extra] of Object.entries(catalog)) {
     assert.match(extra.version, /^\d+\.\d+\.\d+(-[\w.]+)?$/, name);
     assert.match(extra.path, /^\/[a-z-]+$/, name);
-    assert.ok(name in EXTRA_PAGES, `the theme has no page for ${name}`);
+    assert.equal(extra.page, EXTRA_PAGES[name] && `/${EXTRA_PAGES[name].slug}/`, name);
   }
 });
 
@@ -532,7 +532,7 @@ check("parseExtras takes names or none, and refuses anything else with the valid
   const two = { ...catalog, other: {} };
   assert.deepEqual(parseExtras("podroll, other,podroll", two), ["podroll", "other"]);
   assert.deepEqual(parseExtras("none", catalog), []);
-  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github, youtube/, bad);
+  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github, youtube, webmention-sender/, bad);
 });
 
 check("extras are added to whichever Compose files are in use, and leave them as they were", () => {
@@ -543,6 +543,23 @@ check("extras are added to whichever Compose files are in use, and leave them as
   const composeFile = baseComposeFile(readEnv(on, "COMPOSE_FILE"));
   assert.equal(readEnv(renderExtras(on, { names: [], catalog, composeFile }), "COMPOSE_FILE"), "compose.yml:compose.sqlite.yml");
   assert.equal(baseComposeFile(undefined, true), "compose.yml:compose.override.yml");
+});
+
+check("the site builder hears only of extras that have a page", () => {
+  const forSite = (env) => {
+    const dir = mkdtempSync(join(tmpdir(), "indiekit-quickstart-"));
+    try {
+      writeFileSync(join(dir, ".env"), `SITE_URL=http://localhost\nCOMPOSE_FILE=compose.yml:compose.extra.yml\n${env}`);
+      const config = execFileSync("docker", ["compose", "--env-file", join(dir, ".env"), "-f", "compose.yml", "-f", "compose.extra.yml", "config", "--format", "json"], { env: minimalEnv(), stdio: ["pipe", "pipe", "ignore"] });
+      return JSON.parse(config).services.site.environment.EXTRAS;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const rendered = (names) => renderExtras("", { names, catalog, composeFile: "compose.yml" });
+  assert.equal(forSite(rendered(["webmention-sender"])), "");
+  assert.equal(forSite(rendered(["cv", "webmention-sender"])), "cv");
+  assert.equal(forSite("EXTRAS=podroll\nEXTRA_PATHS=/podrollapi*\n"), "podroll", "a .env written before EXTRA_PAGES lost its pages");
 });
 
 check("--extra changes an existing site's extras and nothing else, and none undoes it", () => {

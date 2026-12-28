@@ -4,7 +4,7 @@
 # per change keeps search current after every post.
 set -eu
 : "${SITE_URL:?SITE_URL is required}"
-# EXTRAS (compose.extra.yml): the optional plugins whose pages the theme builds.
+# EXTRAS (compose.extra.yml): the optional plugins that have a page, which the theme builds.
 extras=${EXTRAS:+$(printf ',"extras":["%s"]' "$(echo "$EXTRAS" | sed 's/,/","/g')")}
 printf '{"url":"%s","indiekit":"%s"%s}\n' "$SITE_URL" "$SITE_URL" "${extras:-}" > /tmp/site.url.json
 export SITE_FIXTURE="/config/site.json,/tmp/site.url.json"

@@ -80,7 +80,7 @@ export const renderSiteJson = (template, answers) => {
 
 /** The Compose file that turns extras on, and the keys that belong to it. */
 const EXTRA_FILE = "compose.extra.yml";
-const EXTRA_KEYS = ["EXTRAS", "EXTRA_PATHS", "INDIEKIT_IMAGE", "COMPOSE_FILE"];
+const EXTRA_KEYS = ["EXTRAS", "EXTRA_PAGES", "EXTRA_PATHS", "INDIEKIT_IMAGE", "COMPOSE_FILE"];
 const EXTRA_COMMENT = "# Optional plugins. ./bootstrap --extra writes these lines; run it again to change them.";
 
 /**
@@ -159,6 +159,7 @@ export const renderExtras = (env, { names, catalog, composeFile, image }) => {
     ? [
         EXTRA_COMMENT,
         `EXTRAS=${names.join(",")}`,
+        `EXTRA_PAGES=${names.filter((name) => catalog[name].page).join(",")}`,
         `EXTRA_PATHS=${names.map((name) => `${catalog[name].path}*`).join(" ")}`,
         ...(image ? [`INDIEKIT_IMAGE=${image}`] : []),
         `COMPOSE_FILE=${composeFile}:${EXTRA_FILE}`,

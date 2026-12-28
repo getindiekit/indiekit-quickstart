@@ -22,7 +22,8 @@ services:
 
   site:
     environment:
-      EXTRAS: ${EXTRAS}
+      # Those with a page. A .env from before some had none lists them in EXTRAS.
+      EXTRAS: ${EXTRA_PAGES-${EXTRAS}}
       INDIEKIT_DATA_URL: http://indiekit:3000
 
   caddy:
