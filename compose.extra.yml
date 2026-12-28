@@ -1,0 +1,24 @@
+# Optional plugins, chosen with ./bootstrap --extra (see extras.json). bootstrap
+# adds this file to COMPOSE_FILE in .env, so `docker compose up -d` includes it.
+# Everything about extras is here: without this file they are off everywhere.
+services:
+  indiekit:
+    image: !reset null
+    build:
+      context: .
+      dockerfile: extra.Dockerfile
+      args:
+        INDIEKIT_IMAGE: ${INDIEKIT_IMAGE:-ghcr.io/getindiekit/indiekit:beta}
+        EXTRAS: ${EXTRAS}
+    # Build on every `up`, or a change of extras would keep the old image. It
+    # takes a second when nothing changed.
+    pull_policy: build
+
+  site:
+    environment:
+      EXTRAS: ${EXTRAS}
+      INDIEKIT_DATA_URL: http://indiekit:3000
+
+  caddy:
+    environment:
+      EXTRA_PATHS: ${EXTRA_PATHS}

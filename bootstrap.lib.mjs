@@ -77,3 +77,83 @@ export const renderSiteJson = (template, answers) => {
 
   return `${JSON.stringify(site, undefined, 2)}\n`;
 };
+
+/** The Compose file that turns extras on, and the keys that belong to it. */
+const EXTRA_FILE = "compose.extra.yml";
+const EXTRA_KEYS = ["EXTRAS", "EXTRA_PATHS", "INDIEKIT_IMAGE", "COMPOSE_FILE"];
+const EXTRA_COMMENT = "# Optional plugins. ./bootstrap --extra writes these lines; run it again to change them.";
+
+/**
+ * Read one value from .env
+ * @param {string} env - Contents of .env
+ * @param {string} key - Key
+ * @returns {string|undefined} Value, if set
+ */
+export const readEnv = (env, key) => env.match(new RegExp(`^${key}=(.+)$`, "m"))?.[1];
+
+/**
+ * The extras named on the command line
+ * @param {string} answer - Comma-separated names, or `none`
+ * @param {object} catalog - Contents of extras.json
+ * @returns {Array<string>} Names
+ * @throws {Error} When a name is not in the catalog
+ */
+export const parseExtras = (answer, catalog) => {
+  const names = [...new Set(String(answer).split(",").map((name) => name.trim()).filter(Boolean))];
+  if (names.length === 1 && names[0] === "none") return [];
+
+  const unknown = names.filter((name) => !Object.hasOwn(catalog, name));
+  if (names.length === 0 || unknown.length > 0) {
+    throw new Error(
+      `${unknown.length > 0 ? `There is no extra called ${unknown.join(", ")}` : "--extra needs a name"}. ` +
+        `Choose from: ${Object.keys(catalog).join(", ")}, separated by commas, or none.`,
+    );
+  }
+
+  return names;
+};
+
+/**
+ * The Compose files in use without extras, for COMPOSE_FILE
+ * @param {string} [current] - COMPOSE_FILE as set now
+ * @param {boolean} [hasOverride] - Whether compose.override.yml exists, which
+ *   Compose reads by itself only while COMPOSE_FILE is not set
+ * @returns {string} File names separated by colons
+ */
+export const baseComposeFile = (current, hasOverride = false) =>
+  (current ?? "").split(":").filter((file) => file && file !== EXTRA_FILE).join(":") ||
+  (hasOverride ? "compose.yml:compose.override.yml" : "compose.yml");
+
+/**
+ * Set or remove the extras in .env, leaving every other line as it is
+ * @param {string} env - Contents of .env
+ * @param {object} options - Options
+ * @param {Array<string>} options.names - Chosen extras
+ * @param {object} options.catalog - Contents of extras.json
+ * @param {string} options.composeFile - Compose files in use without extras
+ * @param {string} [options.image] - Indiekit image to add the extras to, when it
+ *   is not the one in compose.yml
+ * @returns {string} Contents for .env
+ */
+export const renderExtras = (env, { names, catalog, composeFile, image }) => {
+  const kept = env
+    .split("\n")
+    .filter((line) => line !== EXTRA_COMMENT && !EXTRA_KEYS.some((key) => line.startsWith(`${key}=`)))
+    .join("\n")
+    .trimEnd();
+
+  const lines = names.length > 0
+    ? [
+        EXTRA_COMMENT,
+        `EXTRAS=${names.join(",")}`,
+        `EXTRA_PATHS=${names.map((name) => `${catalog[name].path}*`).join(" ")}`,
+        ...(image ? [`INDIEKIT_IMAGE=${image}`] : []),
+        `COMPOSE_FILE=${composeFile}:${EXTRA_FILE}`,
+      ]
+    // Other files chosen besides the extras' own stay chosen.
+    : ["compose.yml", "compose.yml:compose.override.yml"].includes(composeFile)
+      ? []
+      : [`COMPOSE_FILE=${composeFile}`];
+
+  return `${[kept, ...(lines.length > 0 ? ["", ...lines] : [])].join("\n")}\n`;
+};

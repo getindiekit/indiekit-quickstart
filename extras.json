@@ -1,0 +1,7 @@
+{
+  "podroll": {
+    "package": "@rmdes/indiekit-endpoint-podroll",
+    "version": "1.1.0",
+    "path": "/podrollapi"
+  }
+}
