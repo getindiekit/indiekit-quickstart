@@ -19,14 +19,17 @@ const postType = (collection) => ({
 const { env } = process;
 const bluesky = env.BLUESKY_HANDLE && env.BLUESKY_PASSWORD;
 const mastodon = env.MASTODON_URL && env.MASTODON_USER && env.MASTODON_ACCESS_TOKEN;
-// Webmention.io's endpoint answers 401 on its admin page without a token, so it
-// is gated the same way.
-const webmentionIo = env.WEBMENTION_IO_TOKEN;
-const internetArchive = env.INTERNET_ARCHIVE_ACCESS_KEY && env.INTERNET_ARCHIVE_SECRET_KEY;
-
 // Optional plugins that are not Indiekit's own. The quickstart puts this file in
 // the image it installs them in, so a name here is always a plugin that is there.
-const extras = existsSync("extras.json") ? Object.values(JSON.parse(readFileSync("extras.json", "utf8"))) : [];
+const extras = existsSync("extras.json")
+	? Object.values(JSON.parse(readFileSync("extras.json", "utf8")))
+		.flatMap((extra) => [extra, ...(extra.with ?? [])])
+		.map((extra) => extra.package)
+	: [];
+// Webmention.io's endpoint answers 401 on its admin page without a token, so it
+// is gated the same way. An extra can bring another one, at the same address.
+const webmentionIo = env.WEBMENTION_IO_TOKEN && !extras.includes("@rmdes/indiekit-endpoint-webmention-io");
+const internetArchive = env.INTERNET_ARCHIVE_ACCESS_KEY && env.INTERNET_ARCHIVE_SECRET_KEY;
 
 // Runtime comes from the official image (ghcr.io/getindiekit/indiekit) or any
 // Indiekit install that mounts this file; the theme itself installs no
@@ -63,7 +66,7 @@ export default {
 		...(bluesky ? ["@indiekit/syndicator-bluesky"] : []),
 		...(mastodon ? ["@indiekit/syndicator-mastodon"] : []),
 		...(internetArchive ? ["@indiekit/syndicator-internet-archive"] : []),
-		...extras.map((extra) => extra.package),
+		...extras,
 	],
 	// INDIEKIT_LOCALE pins the admin interface's language (en, fr, de, …).
 	// Unset, Indiekit follows the browser's Accept-Language, which is what a

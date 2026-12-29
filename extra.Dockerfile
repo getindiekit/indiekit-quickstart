@@ -11,7 +11,7 @@ RUN node -e ' \
   const all = JSON.parse(fs.readFileSync("/tmp/extras.json", "utf8")); \
   const chosen = process.env.EXTRAS.split(",").map((name) => [name, all[name]]); \
   fs.writeFileSync("extras.json", JSON.stringify(Object.fromEntries(chosen))); \
-  console.log(chosen.map(([, extra]) => `${extra.package}@${extra.version}`).join("\n"));' \
+  console.log(chosen.flatMap(([, extra]) => [extra, ...(extra.with ?? [])]).map((extra) => `${extra.package}@${extra.version}`).join("\n"));' \
   > /tmp/packages \
   && npm install --no-save --omit=dev --ignore-scripts --no-audit --no-fund --legacy-peer-deps $(cat /tmp/packages) \
   && npm cache clean --force

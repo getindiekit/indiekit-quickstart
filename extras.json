@@ -60,6 +60,18 @@
       }
     ]
   },
+  "conversations": {
+    "package": "@rmdes/indiekit-endpoint-conversations",
+    "version": "2.6.0",
+    "path": "/conversations",
+    "page": "/interactions/",
+    "with": [
+      {
+        "package": "@rmdes/indiekit-endpoint-webmention-io",
+        "version": "1.4.0"
+      }
+    ]
+  },
   "webmention-sender": {
     "package": "@rmdes/indiekit-endpoint-webmention-sender",
     "version": "1.2.1",
