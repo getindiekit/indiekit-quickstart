@@ -464,7 +464,7 @@ const catalog = JSON.parse(readFileSync("extras.json", "utf8"));
 
 check("every extra has an exact version and an address, and its page is one the theme has", () => {
   for (const [name, extra] of Object.entries(catalog)) {
-    assert.match(extra.version, /^\d+\.\d+\.\d+(-[\w.]+)?$/, name);
+    for (const { version } of [extra, ...(extra.with ?? [])]) assert.match(version, /^\d+\.\d+\.\d+(-[\w.]+)?$/, name);
     assert.match(extra.path, /^\/[a-z-]+$/, name);
     assert.equal(extra.page, EXTRA_PAGES[name] && `/${EXTRA_PAGES[name].slug}/`, name);
   }
@@ -532,7 +532,7 @@ check("parseExtras takes names or none, and refuses anything else with the valid
   const two = { ...catalog, other: {} };
   assert.deepEqual(parseExtras("podroll, other,podroll", two), ["podroll", "other"]);
   assert.deepEqual(parseExtras("none", catalog), []);
-  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github, youtube, webmention-sender/, bad);
+  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github, youtube, conversations, webmention-sender/, bad);
 });
 
 check("extras are added to whichever Compose files are in use, and leave them as they were", () => {
@@ -608,14 +608,16 @@ check("a new site with every extra gets an image that has them all, and loads th
 
     compose("build", "indiekit");
     const plugins = compose("run", "--rm", "--no-deps", "-T", "--entrypoint", "node", "indiekit", "-e", `
+      process.env.WEBMENTION_IO_TOKEN = "token";
       const { default: config } = await import("/app/indiekit.config.js");
+      if (config.plugins.includes("@indiekit/endpoint-webmention-io")) throw new Error("two plugins at /webmentions");
       const loaded = [];
       for (const name of config.plugins.filter((name) => name.startsWith("@rmdes/"))) {
         await import(name);
         loaded.push(name + "@" + JSON.parse(fs.readFileSync("node_modules/" + name + "/package.json", "utf8")).version);
       }
       console.log(loaded.join(" "));`);
-    assert.equal(plugins.trim().split("\n").at(-1), Object.values(catalog).map((extra) => `${extra.package}@${extra.version}`).join(" "));
+    assert.equal(plugins.trim().split("\n").at(-1), Object.values(catalog).flatMap((extra) => [extra, ...(extra.with ?? [])]).map((extra) => `${extra.package}@${extra.version}`).join(" "));
 
     // A new password on a site with extras: the extras stay, and the hash is only a hash.
     execFileSync("./bootstrap", ["--force"], { cwd: dir, input: "", stdio: "pipe", env: minimalEnv({ INDIEKIT_PASSWORD: "another-one" }) });
