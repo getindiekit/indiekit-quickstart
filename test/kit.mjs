@@ -458,7 +458,7 @@ check("the password hash survives Docker Compose's env interpolation", () => {
 });
 
 import { baseComposeFile, missingSettings, parseExtras, readEnv, renderExtras } from "../bootstrap.lib.mjs";
-import { EXTRA_PAGES } from "../site/_11ty/sitePages.js";
+import { EXTRA_PAGES, POST_EXTRAS } from "../site/_11ty/sitePages.js";
 
 const catalog = JSON.parse(readFileSync("extras.json", "utf8"));
 
@@ -467,6 +467,7 @@ check("every extra has an exact version and an address, and its page is one the 
     for (const { version } of [extra, ...(extra.with ?? [])]) assert.match(version, /^\d+\.\d+\.\d+(-[\w.]+)?$/, name);
     assert.match(extra.path, /^\/[a-z-]+$/, name);
     assert.equal(extra.page, EXTRA_PAGES[name] && `/${EXTRA_PAGES[name].slug}/`, name);
+    assert.equal(Boolean(extra.onPosts), POST_EXTRAS.includes(name), name);
   }
 });
 
@@ -532,7 +533,7 @@ check("parseExtras takes names or none, and refuses anything else with the valid
   const two = { ...catalog, other: {} };
   assert.deepEqual(parseExtras("podroll, other,podroll", two), ["podroll", "other"]);
   assert.deepEqual(parseExtras("none", catalog), []);
-  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github, youtube, conversations, webmention-sender/, bad);
+  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github, youtube, conversations, comments, webmention-sender/, bad);
 });
 
 check("extras are added to whichever Compose files are in use, and leave them as they were", () => {
@@ -545,7 +546,7 @@ check("extras are added to whichever Compose files are in use, and leave them as
   assert.equal(baseComposeFile(undefined, true), "compose.yml:compose.override.yml");
 });
 
-check("the site builder hears only of extras that have a page", () => {
+check("the site builder hears only of extras it shows", () => {
   const forSite = (env) => {
     const dir = mkdtempSync(join(tmpdir(), "indiekit-quickstart-"));
     try {
@@ -559,6 +560,7 @@ check("the site builder hears only of extras that have a page", () => {
   const rendered = (names) => renderExtras("", { names, catalog, composeFile: "compose.yml" });
   assert.equal(forSite(rendered(["webmention-sender"])), "");
   assert.equal(forSite(rendered(["cv", "webmention-sender"])), "cv");
+  assert.equal(forSite(rendered(["comments", "webmention-sender"])), "comments", "shown under posts");
   assert.equal(forSite("EXTRAS=podroll\nEXTRA_PATHS=/podrollapi*\n"), "podroll", "a .env written before EXTRA_PAGES lost its pages");
 });
 
@@ -601,7 +603,7 @@ check("a new site with every extra gets an image that has them all, and loads th
   try {
     execFileSync("./bootstrap", ["--extra", Object.keys(catalog).join(",")], {
       cwd: dir, input: "", stdio: "pipe",
-      env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml", GITHUB_USERNAME: "ada", YOUTUBE_API_KEY: "key", YOUTUBE_CHANNEL_HANDLE: "@ada" }),
+      env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml", GITHUB_USERNAME: "ada", AUTHOR_NAME: "Ada", YOUTUBE_API_KEY: "key", YOUTUBE_CHANNEL_HANDLE: "@ada" }),
     });
     const env = readFileSync(join(dir, ".env"), "utf8");
     assert.equal(readEnv(env, "INDIEKIT_IMAGE"), "indiekit:local");

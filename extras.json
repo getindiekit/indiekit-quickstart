@@ -72,6 +72,19 @@
       }
     ]
   },
+  "comments": {
+    "package": "@rmdes/indiekit-endpoint-comments",
+    "version": "1.6.0",
+    "path": "/comments",
+    "onPosts": true,
+    "settings": [
+      {
+        "name": "AUTHOR_NAME",
+        "question": "Your name, shown next to your replies to comments",
+        "required": true
+      }
+    ]
+  },
   "webmention-sender": {
     "package": "@rmdes/indiekit-endpoint-webmention-sender",
     "version": "1.2.1",
