@@ -533,7 +533,7 @@ check("parseExtras takes names or none, and refuses anything else with the valid
   const two = { ...catalog, other: {} };
   assert.deepEqual(parseExtras("podroll, other,podroll", two), ["podroll", "other"]);
   assert.deepEqual(parseExtras("none", catalog), []);
-  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github, funkwhale, lastfm, youtube, conversations, comments, webmention-sender/, bad);
+  for (const bad of ["podrol", "", "podroll,none", "constructor"]) assert.throws(() => parseExtras(bad, catalog), /Choose from: podroll, blogroll, rss, cv, github, funkwhale, lastfm, youtube, conversations, comments, linkedin, webmention-sender/, bad);
 });
 
 check("extras are added to whichever Compose files are in use, and leave them as they were", () => {
@@ -603,7 +603,7 @@ check("a new site with every extra gets an image that has them all, and loads th
   try {
     execFileSync("./bootstrap", ["--extra", Object.keys(catalog).join(",")], {
       cwd: dir, input: "", stdio: "pipe",
-      env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml", GITHUB_USERNAME: "ada", AUTHOR_NAME: "Ada", FUNKWHALE_INSTANCE: "https://funkwhale.example", FUNKWHALE_USERNAME: "ada", FUNKWHALE_TOKEN: "token", LASTFM_USERNAME: "ada", LASTFM_API_KEY: "key", YOUTUBE_API_KEY: "key", YOUTUBE_CHANNEL_HANDLE: "@ada" }),
+      env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml", GITHUB_USERNAME: "ada", AUTHOR_NAME: "Ada", FUNKWHALE_INSTANCE: "https://funkwhale.example", FUNKWHALE_USERNAME: "ada", FUNKWHALE_TOKEN: "token", LASTFM_USERNAME: "ada", LASTFM_API_KEY: "key", LINKEDIN_AUTHOR_NAME: "Ada", LINKEDIN_AUTHOR_PROFILE_URL: "https://www.linkedin.com/in/ada", LINKEDIN_CLIENT_ID: "id", LINKEDIN_CLIENT_SECRET: "secret", YOUTUBE_API_KEY: "key", YOUTUBE_CHANNEL_HANDLE: "@ada" }),
     });
     const env = readFileSync(join(dir, ".env"), "utf8");
     assert.equal(readEnv(env, "INDIEKIT_IMAGE"), "indiekit:local");
