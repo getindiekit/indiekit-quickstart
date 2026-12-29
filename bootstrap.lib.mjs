@@ -159,7 +159,7 @@ export const renderExtras = (env, { names, catalog, composeFile, image }) => {
     ? [
         EXTRA_COMMENT,
         `EXTRAS=${names.join(",")}`,
-        `EXTRA_PAGES=${names.filter((name) => catalog[name].page).join(",")}`,
+        `EXTRA_PAGES=${names.filter((name) => catalog[name].page || catalog[name].onPosts).join(",")}`,
         `EXTRA_PATHS=${names.map((name) => `${catalog[name].path}*`).join(" ")}`,
         ...(image ? [`INDIEKIT_IMAGE=${image}`] : []),
         `COMPOSE_FILE=${composeFile}:${EXTRA_FILE}`,
