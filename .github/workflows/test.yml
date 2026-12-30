@@ -61,7 +61,7 @@ jobs:
       - name: the demo is there, and so is the sign-in page
         run: |
           curl -sS --retry 30 --retry-all-errors --retry-delay 3 --fail -o /dev/null http://quickstart.localhost/articles/fixture-demo-note-g/
-          curl -sS --retry 10 --retry-all-errors --retry-delay 3 --fail http://quickstart.localhost/session/login | grep -i password
+          curl -sS --retry 10 --retry-all-errors --retry-delay 3 --fail http://quickstart.localhost/session/login | grep "<title>Sign in"
 
       - name: an empty site with a plugin says how to set it up
         run: |
