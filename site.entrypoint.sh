@@ -9,27 +9,29 @@ extras=${EXTRAS:+$(printf ',"extras":["%s"]' "$(echo "$EXTRAS" | sed 's/,/","/g'
 printf '{"url":"%s","indiekit":"%s"%s}\n' "$SITE_URL" "$SITE_URL" "${extras:-}" > /tmp/site.url.json
 export SITE_FIXTURE="/config/site.json,/tmp/site.url.json"
 
-# DEMO=1: a showcase anyone can boot. The theme's demo posts are seeded
-# into the store from the copy the image keeps (never overwriting a file
-# that is already there), demo posts stop being ignored, and the build
-# uses the theme's demo identity and demo webmentions instead of site.json,
-# of which only the look and its settings are kept.
+# DEMO=1: a showcase anyone can boot. The theme's demo posts are put into the
+# store from the copy the image keeps, in place of any from an earlier version.
+# The build uses the theme's demo identity, webmentions and plugin data instead
+# of site.json, of which only the look and its settings are kept, and has the page
+# of every optional plugin, installed or not.
 if [ "${DEMO:-0}" = "1" ]; then
-	# File by file: busybox cp -n given a directory skips it whole once the
-	# destination directory exists, which every store directory does.
+	rm -f /site/content/*/fixture-demo-*
 	for d in articles bookmarks likes notes photos replies pages audio events jams reposts rsvps videos; do
 		for f in "/site/.demo/$d"/fixture-demo-*; do
 			[ -e "$f" ] || continue
-			[ -e "/site/content/$d/${f##*/}" ] || cp -a "$f" "/site/content/$d/"
+			cp -a "$f" "/site/content/$d/"
 		done
 	done
 	export THEME_SAMPLE_POSTS=demo
 	# The demo's webmentions are for posts at the theme's own dev address.
 	sed "s|http://localhost:8080|$SITE_URL|g" /site/demo/webmentions.json > /tmp/webmentions.json
 	export WEBMENTIONS_FIXTURE=/tmp/webmentions.json
-	node -p 'JSON.stringify({ theme: JSON.parse(fs.readFileSync("/config/site.json", "utf8")).theme })' > /tmp/site.theme.json
-	export SITE_FIXTURE="/site/demo/site.json,/tmp/site.theme.json,/tmp/site.url.json"
-	echo "site: demo mode, demo posts seeded into content/"
+	export EXTRAS_FIXTURE=/site/demo/extras
+	# Last, so its extras win: the demo's, and the comment form when it is installed.
+	node -p 'const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+		JSON.stringify({ theme: read("/config/site.json").theme, extras: [...read("/site/demo/site.json").extras, ...(process.env.EXTRAS ?? "").split(",").filter((name) => name === "comments")] })' > /tmp/site.demo.json
+	export SITE_FIXTURE="/site/demo/site.json,/tmp/site.url.json,/tmp/site.demo.json"
+	echo "site: demo mode, demo posts put into content/"
 fi
 
 # Built into a staging directory inside the output volume, then swapped in
@@ -47,6 +49,17 @@ build() {
 	rmdir "$OUT/.next"
 	echo "site: built $(date -u +%FT%TZ)"
 }
+
+# The stack starts all at once, and the pages of the extras need Indiekit. Without
+# this they would say for 15 minutes that it did not answer. After a minute, build
+# anyway: the posts do not need it.
+if [ -n "${EXTRAS:-}" ] && [ "${DEMO:-0}" != "1" ]; then
+	tries=0
+	until wget -q -T 2 -O /dev/null "${INDIEKIT_DATA_URL:-$SITE_URL}/session/login" || [ "$tries" -ge 60 ]; do
+		tries=$((tries + 1))
+		sleep 1
+	done
+fi
 
 # The first build must succeed: a broken site should fail loudly at start.
 build
