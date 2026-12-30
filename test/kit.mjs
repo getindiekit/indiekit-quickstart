@@ -489,9 +489,8 @@ check("bootstrap asks for an extra's settings, hides the secret, and asks once",
   const ask = (...answers) => spawnSync("python3", [join(process.cwd(), "test", "pty-extra.py"), dir, ...answers], { encoding: "utf8", env: minimalEnv({ GITHUB_TOKEN: "from-the-shell" }) });
   try {
     writeFileSync(join(dir, ".env"), "SITE_URL=http://localhost\n");
-    const first = ask("", "ada", "s3cret$x");
+    const first = ask("ada", "s3cret$x");
     assert.equal(first.status, 0, first.stdout + first.stderr);
-    assert.equal(first.stdout.match(/GitHub username: /g).length, 2, "a required setting was left empty");
     assert.ok(!first.stdout.includes("s3cret"), "the token was shown");
     const env = readFileSync(join(dir, ".env"), "utf8");
     assert.equal(readEnv(env, "GITHUB_USERNAME"), "ada");
@@ -505,21 +504,83 @@ check("bootstrap asks for an extra's settings, hides the secret, and asks once",
   }
 });
 
-check("without a terminal, a missing setting stops before anything is written", () => {
+check("a setting may wait: bootstrap says which, and where to read what to do", () => {
   const dir = freshClone();
   const run = (extra) => spawnSync("./bootstrap", ["--extra", "github"], { cwd: dir, encoding: "utf8", input: "", env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml", ...extra }) });
   try {
-    const site = readFileSync(join(dir, "site.json"), "utf8");
     const missing = run();
-    assert.equal(missing.status, 1);
-    assert.match(missing.stderr, /GITHUB_USERNAME is needed/);
-    assert.ok(!existsSync(join(dir, ".env")), "wrote .env");
-    assert.equal(readFileSync(join(dir, "site.json"), "utf8"), site);
-    assert.equal(run({ GITHUB_USERNAME: "ada" }).status, 0);
+    assert.equal(missing.status, 0, missing.stderr);
+    assert.match(missing.stderr, /github needs GITHUB_USERNAME\. .*\/code\//);
+    assert.doesNotMatch(missing.stderr, /GITHUB_TOKEN/, "an optional setting is not missing");
+    assert.equal(readEnv(readFileSync(join(dir, ".env"), "utf8"), "EXTRAS"), "github");
+    const given = run({ GITHUB_USERNAME: "ada" });
+    assert.equal(given.status, 0, given.stderr);
+    assert.doesNotMatch(given.stderr, /needs/);
     assert.equal(readEnv(readFileSync(join(dir, ".env"), "utf8"), "GITHUB_USERNAME"), "ada");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+check("demo and clean: a new demo asks for nothing about you, and --clean makes it your site", () => {
+  const dir = freshClone();
+  const read = (file) => readFileSync(join(dir, file), "utf8");
+  const run = (args, extra) => spawnSync("./bootstrap", args, { cwd: dir, encoding: "utf8", input: "", env: minimalEnv({ COMPOSE_FILE: "compose.yml:compose.local.yml", ...extra }) });
+  try {
+    const both = run(["--demo", "--clean"]);
+    assert.equal(both.status, 1);
+    assert.match(both.stderr, /--demo or --clean, not both/);
+
+    const demo = run(["--demo"], { INDIEKIT_PASSWORD: "abcdefgh" });
+    assert.equal(demo.status, 0, demo.stderr);
+    assert.equal(readEnv(read(".env"), "DEMO"), "1");
+    assert.equal(read("site.json"), read("site.example.json"), "the demo wrote an identity");
+    assert.doesNotMatch(demo.stderr, /no author name/);
+
+    // What the site container puts there, and posts of one's own.
+    writeFileSync(join(dir, "content/notes/fixture-demo-first.md"), "sample");
+    writeFileSync(join(dir, "content/pages/fixture-demo-now.md"), "sample");
+    writeFileSync(join(dir, "content/notes/mine.md"), "mine");
+    writeFileSync(join(dir, "content/notes/fixture-of-mine.md"), "mine");
+    const before = read(".env");
+    const clean = run(["--clean"], { INDIEKIT_AUTHOR_NAME: "Sam" });
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.match(clean.stdout, /Removed 2 sample posts/);
+    assert.equal(read(".env"), before.replace(/^DEMO=1$/m, "DEMO=0"), "more than DEMO changed");
+    assert.equal(JSON.parse(read("site.json")).author.name, "Sam");
+    assert.ok(!existsSync(join(dir, "content/notes/fixture-demo-first.md")) && !existsSync(join(dir, "content/pages/fixture-demo-now.md")));
+    assert.equal(read("content/notes/mine.md") + read("content/notes/fixture-of-mine.md"), "minemine");
+
+    // There and back: the identity stays, nothing is asked again.
+    const site = read("site.json");
+    assert.equal(run(["--demo"]).status, 0);
+    assert.equal(run(["--clean"]).status, 0);
+    assert.equal(read("site.json"), site);
+    assert.equal(readEnv(read(".env"), "DEMO"), "0");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+check("DEMO=1 builds the whole demo, plugin pages included; DEMO=0 has none of it", () => {
+  const image = "indiekit-quickstart-kit-test-demo";
+  execFileSync("docker", ["build", "-q", "-f", "site.Dockerfile", "-t", image, "."], { stdio: "pipe" });
+  // The entrypoint, up to where it starts to wait for changes.
+  const build = (env, beside = "true") => execFileSync("docker", ["run", "--rm", "--network", "none", "--entrypoint", "sh", "-v", `${process.cwd()}/site.json:/config/site.json:ro`, ...Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]), "-e", "SITE_URL=http://demo.localhost", "-e", "SPEEDLIFY_OFFLINE=1", "-e", "THEME_SAMPLE_POSTS=0", image, "-c",
+    `(${beside}) >/dev/null 2>&1 &
+     echo old > /site/content/notes/fixture-demo-gone.md
+     sed '/^# Waits for a change/,$d' /usr/local/bin/site-entrypoint > /tmp/once.sh && sh /tmp/once.sh >/dev/null 2>&1 || exit 1
+     ls -d /site/_site/*/ /site/_site/notes/fixture-demo-*/; cat /site/_site/index.html /site/_site/resume/index.html 2>/dev/null; true`], { encoding: "utf8", stdio: "pipe", maxBuffer: 64 * 1024 * 1024 });
+  const demo = build({ DEMO: "1", EXTRAS: "comments" });
+  for (const { slug } of Object.values(EXTRA_PAGES)) assert.ok(demo.includes(`/site/_site/${slug}/`), `${slug} is not in the demo`);
+  assert.match(demo, /Indiekit demo[\s\S]*Sample data: on your own site/);
+  assert.ok(!demo.includes("fixture-demo-gone"), "a sample of an earlier version stayed");
+  assert.ok(!demo.includes("localhost:8080"));
+  const clean = build({ DEMO: "0" });
+  assert.doesNotMatch(clean, /fixture-demo-|Indiekit demo|\/resume\/|Lovelace/);
+  // Everything starts at once, and Indiekit takes longer than the site.
+  const late = build({ DEMO: "0", EXTRAS: "cv", INDIEKIT_DATA_URL: "http://127.0.0.1:3000" }, "sleep 4; node -e 'require(`http`).createServer((_, response) => response.end(`{}`)).listen(3000)'");
+  assert.match(late, /Set up CV/, "the first build did not wait for Indiekit");
 });
 
 check("a stack without extras names no extra plugin, file or address", () => {

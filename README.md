@@ -22,8 +22,9 @@ Docker host.
    docker compose up -d
    ```
 
-   `bootstrap` asks for your site URL, a password for the admin interface, who
-   you are, and which look you want (see below). It writes `.env` (filling in `.env.example`, generating the
+   `bootstrap` asks for your site URL, a password for the admin interface, and
+   whether to start with the [demo](#demo) or an empty site. For an empty site it
+   also asks who you are, and which look you want (see below). It writes `.env` (filling in `.env.example`, generating the
    signing secret and hashing your password) and `site.json` (filling in
    `site.example.json` with your answers). It never overwrites either without
    `--force`.
@@ -96,7 +97,9 @@ docker compose up -d
 On a new site this is the normal setup plus the plugins. On an existing one it
 changes only the extras: your password, posts and `site.json` stay as they are.
 It asks for what a plugin needs to know, such as your GitHub username, and keeps
-the answers in `.env`. In a script, set the variables in the table instead.
+the answers in `.env`. In a script, set the variables in the table instead. You can
+leave an answer empty and add it to `.env` later: until a plugin has something to
+show, its page on your site says how to set it up.
 
 Name several with commas; the list you give replaces the one in use, and
 `--extra none` removes them all.
@@ -109,8 +112,7 @@ With extras on, Indiekit runs from an image built here: the usual one with the
 plugins added, at the versions in `extras.json`. To move that image to the newest
 Indiekit, run `docker compose build --pull indiekit`. If an extra has a page, the
 site also rebuilds every 15 minutes, because what a plugin collects changes
-without you posting. A plugin that needs settings first shows an empty page until
-then.
+without you posting.
 
 ## Before the image is published
 
@@ -188,17 +190,33 @@ as `http://quickstart.localhost:8088`. It sets `HTTP_PORT` in `.env` to match. I
 
 ## Demo
 
-To see the theme with content before you have any, set `DEMO=1` in `.env`
-(with the local try-out values above) and start the stack. The theme's
-demo site is copied into `content/`: 41 posts of every type, with photos, a
-video and replies from other people. It builds with the demo owner's details, and only the `theme` part of `site.json`
-is read, so you can try each look on the samples. Posting
-still works: sign in at `SITE_URL/posts` and your note appears next to the
-samples.
+The demo shows what Indiekit, Eleventy and the IndieWeb can do together, before you
+have anything of your own to show. Its posts are about Ada Lovelace, with their
+sources, and the people who reply to them are labelled samples.
 
-Back to your own site: set `DEMO=0`, delete `content/*/fixture-*`, and
-restart the `site` service. With `DEMO=0` the samples are hidden even if
-the files are still there.
+```sh
+./bootstrap --demo
+docker compose up -d
+```
+
+It has posts of every type, photos, a film, replies, and the page of every optional
+plugin with sample data, without installing one. Posting works: sign in at
+`SITE_URL/posts` and your note appears next to the samples. Only the `theme` part of
+`site.json` is read, so you can try each look on them.
+
+When you have seen enough, make it your site:
+
+```sh
+./bootstrap --clean
+docker compose up -d
+```
+
+This removes the samples, which are the files named `content/*/fixture-demo-*`, and
+asks who you are if it has not before. Your password, your plugins and the posts you
+wrote stay. In a script, set `INDIEKIT_AUTHOR_NAME`.
+
+The samples belong to the demo: it writes them anew at each start, so a change you
+make to one is lost.
 
 ## Development
 
