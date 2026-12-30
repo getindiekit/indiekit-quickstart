@@ -1,0 +1,50 @@
+name: indiekit-release
+
+# compose.yml builds a fixed release of Indiekit. When there is a newer one, this
+# opens a pull request for it and runs the tests. Merging it is up to a person.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Open a pull request for a new release
+        run: |
+          set -euo pipefail
+          latest=$(gh api repos/getindiekit/indiekit/releases/latest --jq .tag_name)
+          current=$(sed -nE 's|.*getindiekit/indiekit\.git#(v[0-9].*)$|\1|p' compose.yml)
+          echo "compose.yml has ${current:-nothing}, the latest release is $latest"
+          [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || { echo "::error::$latest is not a version"; exit 1; }
+          [ -n "$current" ] || { echo "::error::compose.yml names no release"; exit 1; }
+          [ "$latest" != "$current" ] || exit 0
+
+          branch="indiekit-$latest"
+          # Once per release: a pull request that was closed stays closed.
+          if [ "$(gh pr list --state all --head "$branch" --json number --jq length)" != 0 ]; then
+            echo "There is a pull request for $latest already."
+            exit 0
+          fi
+
+          sed -i "s|\(getindiekit/indiekit\.git#\)$current\$|\1$latest|" compose.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "Update Indiekit to $latest"
+          git push --force origin "$branch"
+          gh pr create --base main --head "$branch" --title "Update Indiekit to $latest" \
+            --body "From $current. [What changed](https://github.com/getindiekit/indiekit/releases/tag/$latest)."
+          # GitHub starts no tests for what a workflow pushes.
+          gh workflow run test.yml --ref "$branch"

@@ -3,6 +3,8 @@ name: test
 on:
   push:
   pull_request:
+  # Started by indiekit-release.yml.
+  workflow_dispatch:
 
 jobs:
   test:
