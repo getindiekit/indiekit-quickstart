@@ -8,6 +8,9 @@ Docker host.
 
 ## Two steps
 
+You need Docker with Docker Compose, Git, and [Node.js](https://nodejs.org) 20 or
+later for the setup script.
+
 1. Clone with the theme submodule:
 
    ```sh
@@ -239,7 +242,7 @@ COMPOSE_FILE=compose.yml:compose.local.yml node test/kit.mjs
 ```
 
 There is no `package.json` and nothing to install: the checks use Node's
-built-ins only, so Docker stays the single prerequisite.
+built-ins only.
 
 Some checks start a real container, from `indiekit:local`: see "Try another version
 of Indiekit". CI builds it from Indiekit's main branch, and in a job of its own
