@@ -1,9 +1,9 @@
 services:
   indiekit:
     image: ghcr.io/getindiekit/indiekit:beta
-    # The image is not public yet. Compose tries to download it, and builds the
-    # same release from its source when it cannot. Remove `build` once it is public:
-    # `up --build` would go on building it.
+    # Compose tries to download the image, and builds the same release from its
+    # source when it cannot: the image is not public yet. To build another version,
+    # see compose.local.yml.
     build:
       context: https://github.com/getindiekit/indiekit.git#v1.0.0-beta.32
       dockerfile: docker/Dockerfile

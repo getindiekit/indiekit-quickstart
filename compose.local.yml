@@ -1,8 +1,8 @@
-# To test a build of Indiekit of your own:
-#   docker build -f /path/to/getindiekit/indiekit/docker/Dockerfile -t indiekit:local /path/to/getindiekit/indiekit
-#   docker compose -f compose.yml -f compose.local.yml up -d
+# To try another version of Indiekit: its main branch, a pull request, or your own
+# checkout. INDIEKIT_SOURCE says which; see the README. It has a name of its own, so
+# it never passes for the release.
 services:
   indiekit:
     image: indiekit:local
-    # Never another version under this name.
-    build: !reset null
+    build:
+      context: ${INDIEKIT_SOURCE:-https://github.com/getindiekit/indiekit.git#main}

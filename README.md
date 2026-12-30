@@ -109,22 +109,35 @@ plugins added, at the versions in `extras.json`. If an extra has a page, the sit
 also rebuilds every 15 minutes, because what a plugin collects changes
 without you posting.
 
-## Use your own build of Indiekit
+## Try another version of Indiekit
 
-To try a change to Indiekit, build its image from your checkout and point the stack
-at it:
+To test Indiekit's main branch, a pull request or your own changes, add
+`compose.local.yml` when you set up the stack, and say what to build:
 
 ```sh
-docker build -f /path/to/getindiekit/indiekit/docker/Dockerfile -t indiekit:local /path/to/getindiekit/indiekit
-COMPOSE_FILE=compose.yml:compose.local.yml ./bootstrap
-COMPOSE_FILE=compose.yml:compose.local.yml docker compose up -d
+export COMPOSE_FILE=compose.yml:compose.local.yml
+export INDIEKIT_SOURCE=https://github.com/getindiekit/indiekit.git#main
+./bootstrap
+unset COMPOSE_FILE INDIEKIT_SOURCE
+docker compose up -d
 ```
 
-`./bootstrap --extra` remembers those files; after it, start the stack with a plain
-`docker compose up -d`.
+| To build | `INDIEKIT_SOURCE` |
+|---|---|
+| the main branch, the default | `https://github.com/getindiekit/indiekit.git#main` |
+| a pull request | `https://github.com/getindiekit/indiekit.git#refs/pull/1234/head` |
+| a branch of a fork | `https://github.com/you/indiekit.git#your-branch` |
+| your checkout, such as several pull requests merged | `/path/to/indiekit` |
 
-`compose.local.yml` swaps the `indiekit` service's image for `indiekit:local`
-and changes nothing else.
+`bootstrap` keeps both in `.env`. After a change there, or new commits, build again:
+
+```sh
+docker compose -f compose.yml -f compose.local.yml build indiekit
+docker compose up -d
+```
+
+The image is called `indiekit:local`, apart from the release. One you built yourself
+under that name is used as it is.
 
 ## Post from a client
 
@@ -228,9 +241,9 @@ COMPOSE_FILE=compose.yml:compose.local.yml node test/kit.mjs
 There is no `package.json` and nothing to install: the checks use Node's
 built-ins only, so Docker stays the single prerequisite.
 
-Some checks start a real container, so build `indiekit:local` first, as "Use your
-own build of Indiekit" describes. CI builds it from Indiekit's main branch, and in a
-job of its own follows the two steps at the top of this page.
+Some checks start a real container, from `indiekit:local`: see "Try another version
+of Indiekit". CI builds it from Indiekit's main branch, and in a job of its own
+follows the two steps at the top of this page.
 
 The suite is idempotent: run it twice in a row and `git status` should be
 clean both times. If it is not, something wrote into the working tree that

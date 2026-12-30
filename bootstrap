@@ -58,8 +58,6 @@ const getIndiekit = (composeEnv = {}) => {
 };
 
 const withExtras = (env) => {
-  if (extras.length === 0 && !readEnv(currentEnv, "EXTRAS")) return env;
-
   // The image extras are added to is whichever one those files name.
   let image;
   if (extras.length > 0) {
@@ -395,6 +393,8 @@ writeFileSync(
     UID_GID: `${uid}:${gid}`,
     DEMO: isDemo ? 1 : 0,
     ...settings,
+    // Which Indiekit compose.local.yml builds, for the next `docker compose build`.
+    ...(process.env.INDIEKIT_SOURCE && { INDIEKIT_SOURCE: process.env.INDIEKIT_SOURCE }),
     ...(port && { [protocol === "https:" ? "HTTPS_PORT" : "HTTP_PORT"]: port }),
   })),
 );
