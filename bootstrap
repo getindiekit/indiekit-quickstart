@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import process from "node:process";
 import { parseArgs } from "node:util";
 
 import { baseComposeFile, deriveSiteHost, escapeForCompose, generateSecret, LOOKS, missingSettings, parseExtras, readEnv, renderEnv, renderExtras, renderSiteJson } from "./bootstrap.lib.mjs";
 
-const { force, extra } = parseArgs({
+const { force, extra, demo, clean } = parseArgs({
   strict: false,
-  options: { force: { type: "boolean" }, extra: { type: "string", multiple: true } },
+  options: { force: { type: "boolean" }, demo: { type: "boolean" }, clean: { type: "boolean" }, extra: { type: "string", multiple: true } },
 }).values;
 
 const fail = (message) => {
@@ -20,6 +20,8 @@ const fail = (message) => {
 if (!existsSync("compose.yml")) {
   fail("Run ./bootstrap from the indiekit-quickstart repo root (no compose.yml here).");
 }
+
+if (demo && clean) fail("Choose --demo or --clean, not both.");
 
 const catalog = JSON.parse(readFileSync("extras.json", "utf8"));
 const currentEnv = existsSync(".env") ? readFileSync(".env", "utf8") : "";
@@ -65,7 +67,10 @@ const withExtras = (env) => {
 const REPLACE_WARNING =
   "Replacing .env writes a new SECRET and a new password hash: every session and token already issued stops working, and the admin password becomes the one you enter now.";
 
-if (existsSync(".env") && !(extra && !force)) {
+// These change an existing site without replacing it.
+const isChange = Boolean(currentEnv && (extra || demo || clean) && !force);
+
+if (existsSync(".env") && !isChange) {
   if (!force) {
     fail(`.env already exists. Bootstrap will not overwrite it.\n${REPLACE_WARNING}\nPass --force to replace it.`);
   }
@@ -156,25 +161,28 @@ const askHidden = async (prompt) => {
 
 // What the chosen extras need to know, as lines for .env. Without a terminal the
 // answers come from environment variables of the same names. With one it asks:
-// a GITHUB_TOKEN that happens to be in the shell is not taken unseen.
+// a GITHUB_TOKEN that happens to be in the shell is not taken unseen. An answer
+// may wait: the plugins start without their settings, and their page says what to do.
 const askSettings = async () => {
   const answers = {};
-  for (const { name, question, required, secret } of missingSettings(currentEnv, extras, catalog)) {
+  for (const { name, question, secret } of missingSettings(currentEnv, extras, catalog)) {
     let answer = process.stdin.isTTY ? "" : (process.env[name] ?? "").trim();
     try {
-      while (process.stdin.isTTY) {
-        answer = (await (secret ? askHidden : rawQuestion)(`${question}: `)).trim();
-        if (answer || !required) break;
-      }
+      if (process.stdin.isTTY) answer = (await (secret ? askHidden : rawQuestion)(`${question} (Enter to do it later): `)).trim();
     } catch (error) {
       if (!(error instanceof Eof)) throw error;
     }
-    if (required && !answer) fail(`\n${name} is needed (${question}). Nothing was written.`);
     answers[name] = escapeForCompose(answer);
   }
   // Those already answered are kept when .env is written anew.
   for (const { name } of missingSettings("", extras, catalog)) {
     answers[name] ??= readEnv(currentEnv, name) ?? "";
+  }
+  for (const extra of extras) {
+    const missing = (catalog[extra].settings ?? []).filter(({ name, required }) => required && !answers[name]).map(({ name }) => name);
+    if (missing.length === 0) continue;
+    const { page } = catalog[extra];
+    console.error(`${extra} needs ${missing.join(", ")}. Add ${missing.length > 1 ? "them" : "it"} to .env${page ? `; ${page} on your site says how` : ", see the README"}.`);
   }
   return answers;
 };
@@ -247,16 +255,83 @@ process.stdin.on("end", () =>
   }
 };
 
+// Identity: the h-card, rel="author" and the author meta tag all come from
+// site.json. An edited site.json is left alone, same as without --force.
+const siteTemplate = readFileSync("site.json", "utf8");
+const siteUntouched = siteTemplate === readFileSync("site.example.json", "utf8");
+
+const askIdentity = async (siteUrl) => {
+  const template = JSON.parse(siteTemplate);
+  const name = await ask("Site name", template.name);
+  const description = await ask("Description", template.description);
+  const timezone = await ask("Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
+  let look;
+  while (!LOOKS.includes(look)) {
+    if (look) console.error(`  There is no look called ${look}.`);
+    look = (await ask(`Look of the site: ${LOOKS.join(", ")}`, LOOKS[0])).toLowerCase();
+  }
+  const authorName = await ask("Your name", process.env.INDIEKIT_AUTHOR_NAME || "");
+  const authorUrl = await ask("Your URL", siteUrl);
+  const authorNote = await ask("A line about you (optional)", "");
+  const authorMe = await askList("rel=me links");
+  const identity = { name, description, timezone, look, authorName, authorUrl, authorNote, authorMe };
+
+  if (!authorName) {
+    console.error(
+      "Warning: no author name set, so the site will publish with no discoverable\n" +
+        "identity (h-card, rel=author and the author meta tag all come from\n" +
+        "site.json's author.name). Set INDIEKIT_AUTHOR_NAME and re-run, or edit\n" +
+        "site.json's author.name afterwards.",
+    );
+  }
+  return identity;
+};
+
+const writeIdentity = (identity) => {
+  if (identity) {
+    writeFileSync("site.json", renderSiteJson(siteTemplate, identity));
+    console.log("Wrote site.json");
+  } else {
+    console.log("site.json has been edited; leaving it alone.");
+  }
+};
+
+// The samples the site container puts in content/ in demo mode. The name is
+// theirs alone: Indiekit never writes one that starts like this by itself.
+const samples = readdirSync("content", { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .flatMap(({ name }) => readdirSync(`content/${name}`).filter((file) => file.startsWith("fixture-demo-")).map((file) => `content/${name}/${file}`));
+
 // --- Collect every answer first. Nothing is written to disk until every
 // answer (site URL, password, identity) is in hand and the password is
 // hashed — a failed or abandoned run must never leave .env written without
 // a matching site.json, or vice versa.
 
-// An existing site changes its extras and nothing else: the password, the secret
-// and site.json stay as they are.
-if (currentEnv && extra && !force) {
-  writeFileSync(".env", withExtras(renderEnv(currentEnv, await askSettings())));
-  console.log(`Extras: ${extras.join(", ") || "none"}. Wrote .env\nApply it with: docker compose up -d`);
+// An existing site changes what was asked for and nothing else: the password and
+// the secret stay as they are.
+if (isChange) {
+  let env = currentEnv;
+  if (extra) env = renderEnv(env, await askSettings());
+  if (demo || clean) env = renderEnv(env, { DEMO: demo ? 1 : 0 });
+
+  let identity;
+  if (clean) {
+    if (samples.length > 0 && process.stdin.isTTY) {
+      const answer = await ask(`Remove the ${samples.length} sample posts (content/*/fixture-demo-*), also those you edited? Your own posts stay. yes or no`, "no");
+      if (!/^y(es)?$/i.test(answer)) fail("Nothing was changed.");
+    }
+    if (siteUntouched) identity = await askIdentity(readEnv(env, "SITE_URL"));
+  }
+  rl.close();
+
+  writeFileSync(".env", extra ? withExtras(env) : env);
+  if (extra) console.log(`Extras: ${extras.join(", ") || "none"}.`);
+  if (clean) {
+    for (const file of samples) rmSync(file);
+    console.log(`Removed ${samples.length} sample posts.`);
+    writeIdentity(identity);
+  }
+  console.log("Wrote .env\nApply it with: docker compose up -d");
   process.exit();
 }
 
@@ -273,38 +348,14 @@ while (siteUrl === undefined) {
 
 const password = await readPassword();
 
-// Identity: the h-card, rel="author" and the author meta tag all come from
-// site.json. An edited site.json is left alone, same as without --force.
-const siteTemplate = readFileSync("site.json", "utf8");
-const siteUntouched = siteTemplate === readFileSync("site.example.json", "utf8");
-const askIdentity = siteUntouched || force;
-
-let identity;
-if (askIdentity) {
-  const template = JSON.parse(siteTemplate);
-  const name = await ask("Site name", template.name);
-  const description = await ask("Description", template.description);
-  const timezone = await ask("Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
-  let look;
-  while (!LOOKS.includes(look)) {
-    if (look) console.error(`  There is no look called ${look}.`);
-    look = (await ask(`Look of the site: ${LOOKS.join(", ")}`, LOOKS[0])).toLowerCase();
-  }
-  const authorName = await ask("Your name", process.env.INDIEKIT_AUTHOR_NAME || "");
-  const authorUrl = await ask("Your URL", siteUrl);
-  const authorNote = await ask("A line about you (optional)", "");
-  const authorMe = await askList("rel=me links");
-  identity = { name, description, timezone, look, authorName, authorUrl, authorNote, authorMe };
-
-  if (!authorName) {
-    console.error(
-      "Warning: no author name set, so the site will publish with no discoverable\n" +
-        "identity (h-card, rel=author and the author meta tag all come from\n" +
-        "site.json's author.name). Set INDIEKIT_AUTHOR_NAME and re-run, or edit\n" +
-        "site.json's author.name afterwards.",
-    );
-  }
+let isDemo = demo;
+while (!demo && !clean && isDemo === undefined) {
+  const answer = (await ask("Start with the demo, or with an empty site: demo, empty", "empty")).toLowerCase();
+  if (["demo", "empty"].includes(answer)) isDemo = answer === "demo";
 }
+
+// The demo has an owner of its own: --clean asks who you are when you leave it.
+const identity = !isDemo && (siteUntouched || force) ? await askIdentity(siteUrl) : undefined;
 
 const settings = await askSettings();
 
@@ -335,15 +386,12 @@ writeFileSync(
     // argon2id value has none, so escaping it changes nothing.
     PASSWORD_SECRET: escapeForCompose(passwordSecret),
     UID_GID: `${uid}:${gid}`,
+    DEMO: isDemo ? 1 : 0,
     ...settings,
     ...(port && { [protocol === "https:" ? "HTTPS_PORT" : "HTTP_PORT"]: port }),
   })),
 );
 console.log("Wrote .env");
 
-if (identity) {
-  writeFileSync("site.json", renderSiteJson(siteTemplate, identity));
-  console.log("Wrote site.json");
-} else {
-  console.log("site.json has been edited; leaving it alone.");
-}
+if (isDemo) console.log("The demo is on. For a site of your own: ./bootstrap --clean");
+else writeIdentity(identity);
