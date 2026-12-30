@@ -97,8 +97,9 @@ On a new site this is the normal setup plus the plugins. On an existing one it
 changes only the extras: your password, posts and `site.json` stay as they are.
 It asks for what a plugin needs to know, such as your GitHub username, and keeps
 the answers in `.env`. In a script, set the variables in the table instead. You can
-leave an answer empty and add it to `.env` later: until a plugin has something to
-show, its page on your site says how to set it up.
+leave an answer empty and add it to `.env` later: every setting is listed there,
+with where to get its value. Until a plugin has something to show, its page on your
+site says how to set it up.
 
 Name several with commas; the list you give replaces the one in use, and
 `--extra none` removes them all.
