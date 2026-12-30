@@ -1,6 +1,12 @@
 services:
   indiekit:
     image: ghcr.io/getindiekit/indiekit:beta
+    # Compose tries to download the image, and builds the same release from its
+    # source when it cannot: the image is not public yet. To build another version,
+    # see compose.local.yml.
+    build:
+      context: https://github.com/getindiekit/indiekit.git#v1.0.0-beta.32
+      dockerfile: docker/Dockerfile
     restart: unless-stopped
     user: "${UID_GID:-1000:1000}"
     volumes:

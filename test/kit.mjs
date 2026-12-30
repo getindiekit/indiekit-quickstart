@@ -504,6 +504,24 @@ check("bootstrap asks for an extra's settings, hides the secret, and asks once",
   }
 });
 
+check("another version of Indiekit is built from INDIEKIT_SOURCE, under a name of its own, and .env remembers it", () => {
+  const dir = freshClone();
+  const source = "https://github.com/getindiekit/indiekit.git#refs/pull/1/head";
+  const service = (env) => JSON.parse(execFileSync("docker", ["compose", "config", "--format", "json"], { cwd: dir, encoding: "utf8", stdio: "pipe", env: minimalEnv(env) })).services.indiekit;
+  try {
+    const files = "compose.yml:compose.local.yml";
+    execFileSync("./bootstrap", { cwd: dir, input: "", stdio: "pipe", env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: files, INDIEKIT_SOURCE: source }) });
+    // From .env alone, as a plain `docker compose up -d` reads it.
+    const { image, build } = service();
+    assert.deepEqual([image, build.context, build.dockerfile], ["indiekit:local", source, "docker/Dockerfile"]);
+    const release = service({ COMPOSE_FILE: "compose.yml" });
+    assert.match(release.image, /^ghcr\.io\/getindiekit\/indiekit:beta$/);
+    assert.match(release.build.context, /indiekit\.git#v\d/, "the release is not built from a release");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 check("a setting may wait: bootstrap says which, and where to read what to do", () => {
   const dir = freshClone();
   const run = (extra) => spawnSync("./bootstrap", ["--extra", "github"], { cwd: dir, encoding: "utf8", input: "", env: minimalEnv({ INDIEKIT_PASSWORD: "abcdefgh", COMPOSE_FILE: "compose.yml:compose.local.yml", ...extra }) });

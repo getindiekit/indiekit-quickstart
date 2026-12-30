@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import process from "node:process";
@@ -42,18 +42,26 @@ const composeFile = baseComposeFile(
   existsSync("compose.override.yml"),
 );
 
-const withExtras = (env) => {
-  if (extras.length === 0 && !readEnv(currentEnv, "EXTRAS")) return env;
+// Indiekit itself, downloaded or built when it is not on this machine yet. On its
+// own, with the output shown: it can take minutes, and later commands read theirs.
+const getIndiekit = (composeEnv = {}) => {
+  const env = { ...process.env, COMPOSE_FILE: composeFile, ...composeEnv };
+  const config = execFileSync("docker", ["compose", "config", "--format", "json"], { encoding: "utf8", stdio: "pipe", env });
+  const { image } = JSON.parse(config).services.indiekit;
+  if (spawnSync("docker", ["image", "inspect", image], { stdio: "ignore" }).status === 0) return image;
 
+  console.log(`Getting Indiekit (${image}). The first time this can take a few minutes.`);
+  // Not `compose pull`: `run` also builds an image that cannot be downloaded.
+  const { status } = spawnSync("docker", ["compose", "run", "--rm", "--no-deps", "-T", "--entrypoint", "true", "indiekit"], { stdio: ["ignore", "inherit", "inherit"], env });
+  if (status !== 0) fail(`Could not get ${image}; the reason is above. Nothing was written.`);
+  return image;
+};
+
+const withExtras = (env) => {
   // The image extras are added to is whichever one those files name.
   let image;
   if (extras.length > 0) {
-    const config = execFileSync("docker", ["compose", "config", "--format", "json"], {
-      encoding: "utf8",
-      stdio: "pipe",
-      env: { ...process.env, COMPOSE_FILE: composeFile },
-    });
-    ({ image } = JSON.parse(config).services.indiekit);
+    image = getIndiekit();
     if (readFileSync("compose.yml", "utf8").includes(`image: ${image}\n`)) image = undefined;
   }
 
@@ -220,6 +228,7 @@ const readPassword = async () => {
 };
 
 const hashPassword = (password, composeEnv) => {
+  getIndiekit(composeEnv);
   try {
     // Password travels on stdin, never argv: /proc/<pid>/cmdline is
     // world-readable, so an argv password would leak to any local user.
@@ -247,11 +256,7 @@ process.stdin.on("end", () =>
       },
     ).trim();
   } catch (error) {
-    fail(
-      `Could not run the Indiekit image to hash the password: ${error.stderr?.trim() || error.message}\n` +
-        "If ghcr.io/getindiekit/indiekit:beta is not published yet, build it\n" +
-        "locally and use compose.local.yml — see the README.",
-    );
+    fail(`Could not run the Indiekit image to hash the password: ${error.stderr?.trim() || error.message}`);
   }
 };
 
@@ -388,6 +393,8 @@ writeFileSync(
     UID_GID: `${uid}:${gid}`,
     DEMO: isDemo ? 1 : 0,
     ...settings,
+    // Which Indiekit compose.local.yml builds, for the next `docker compose build`.
+    ...(process.env.INDIEKIT_SOURCE && { INDIEKIT_SOURCE: process.env.INDIEKIT_SOURCE }),
     ...(port && { [protocol === "https:" ? "HTTPS_PORT" : "HTTP_PORT"]: port }),
   })),
 );

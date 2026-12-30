@@ -17,11 +17,8 @@ jobs:
         with:
           node-version: 24
 
-      # There is no public Indiekit image yet, so build one from its main branch,
-      # the same way compose.local.yml tells a person to. Swap this for a
-      # `docker pull` once it's published; skipping the Docker-dependent checks
-      # instead is not an option — a skipped security check is worse than a red
-      # one.
+      # Indiekit's main branch, to see a change there that breaks the stack before
+      # its release does.
       - uses: actions/checkout@v4
         with:
           repository: getindiekit/indiekit
@@ -45,3 +42,33 @@ jobs:
         # build once and then wait on inotifywait forever, ignoring the command.
         run: |
           docker run --rm --entrypoint sh -e SITE_URL=http://localhost -e SPEEDLIFY_OFFLINE=1 -v "$PWD/site.json:/config/site.json:ro" site:check -c 'printf "{\"url\":\"http://localhost\",\"indiekit\":\"http://localhost\"}" > /tmp/u.json; SITE_FIXTURE=/config/site.json,/tmp/u.json npx @11ty/eleventy --quiet --output=/tmp/out && test -f /tmp/out/index.html'
+
+  # The two steps of the README, as someone new does them.
+  readme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - run: ./bootstrap --demo
+        env:
+          INDIEKIT_PASSWORD: not-a-secret
+
+      # Some of GitHub's machines have a proxy of their own on port 443.
+      - run: sed -i 's/^HTTPS_PORT=.*/HTTPS_PORT=8443/' .env
+
+      - run: docker compose up -d
+
+      - name: the demo is there, and so is the sign-in page
+        run: |
+          curl -sS --retry 30 --retry-all-errors --retry-delay 3 --fail -o /dev/null http://quickstart.localhost/articles/fixture-demo-note-g/
+          curl -sS --retry 10 --retry-all-errors --retry-delay 3 --fail http://quickstart.localhost/session/login | grep "<title>Sign in"
+
+      - name: an empty site with a plugin says how to set it up
+        run: |
+          ./bootstrap --clean --extra youtube
+          docker compose up -d
+          for i in $(seq 40); do curl -s http://quickstart.localhost/channel/ | grep "Set up YouTube" && exit 0; sleep 3; done
+          docker compose logs; exit 1
