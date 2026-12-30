@@ -35,13 +35,9 @@ Docker host.
    a script. Passing `INDIEKIT_PASSWORD` inline on the command line puts it in
    your shell history — export it in the script instead.
 
-   Until `ghcr.io/getindiekit/indiekit:beta` is published (see below),
-   `./bootstrap` needs to know to use the locally-built image too:
-
-   ```sh
-   COMPOSE_FILE=compose.yml:compose.local.yml ./bootstrap
-   COMPOSE_FILE=compose.yml:compose.local.yml docker compose up -d
-   ```
+   The first time takes a few minutes: Indiekit's image is not public yet, so
+   Docker says it may not download it and then builds the same release from its
+   source. You have nothing to do for that.
 
 ## Choose a look
 
@@ -109,24 +105,23 @@ plain `docker compose up -d` is enough from then on. If you name the files
 yourself with `-f` or `COMPOSE_FILE`, add `compose.extra.yml` as the last one.
 
 With extras on, Indiekit runs from an image built here: the usual one with the
-plugins added, at the versions in `extras.json`. To move that image to the newest
-Indiekit, run `docker compose build --pull indiekit`. If an extra has a page, the
-site also rebuilds every 15 minutes, because what a plugin collects changes
+plugins added, at the versions in `extras.json`. If an extra has a page, the site
+also rebuilds every 15 minutes, because what a plugin collects changes
 without you posting.
 
-## Before the image is published
+## Use your own build of Indiekit
 
-`ghcr.io/getindiekit/indiekit:beta` is what `compose.yml` expects. Until it's
-published — or to test a local build of it — build the image yourself and
-point the stack at it with the local override:
+To try a change to Indiekit, build its image from your checkout and point the stack
+at it:
 
 ```sh
 docker build -f /path/to/getindiekit/indiekit/docker/Dockerfile -t indiekit:local /path/to/getindiekit/indiekit
-docker compose -f compose.yml -f compose.local.yml up -d
+COMPOSE_FILE=compose.yml:compose.local.yml ./bootstrap
+COMPOSE_FILE=compose.yml:compose.local.yml docker compose up -d
 ```
 
-With `COMPOSE_FILE` set as above, `./bootstrap --extra` remembers those files too;
-after it, start the stack with a plain `docker compose up -d`.
+`./bootstrap --extra` remembers those files; after it, start the stack with a plain
+`docker compose up -d`.
 
 `compose.local.yml` swaps the `indiekit` service's image for `indiekit:local`
 and changes nothing else.
@@ -141,8 +136,12 @@ your `SITE_URL` and it will discover the endpoints on its own.
 
 ```sh
 git pull --recurse-submodules
+docker compose -f compose.yml build
 docker compose up -d --build
 ```
+
+The second line brings Indiekit up to date, the third adds your optional plugins to
+it.
 
 ## Running on SQLite
 
@@ -229,11 +228,9 @@ COMPOSE_FILE=compose.yml:compose.local.yml node test/kit.mjs
 There is no `package.json` and nothing to install: the checks use Node's
 built-ins only, so Docker stays the single prerequisite.
 
-`COMPOSE_FILE` is needed until `ghcr.io/getindiekit/indiekit:beta` is
-published. Two checks start a real container — one hashes a password and
-verifies the hash, the other runs `bootstrap` in a fresh clone — so build
-`indiekit:local` first, as "Before the image is published" describes. Without
-it those checks fail on the image, not on your change.
+Some checks start a real container, so build `indiekit:local` first, as "Use your
+own build of Indiekit" describes. CI builds it from Indiekit's main branch, and in a
+job of its own follows the two steps at the top of this page.
 
 The suite is idempotent: run it twice in a row and `git status` should be
 clean both times. If it is not, something wrote into the working tree that
@@ -302,7 +299,7 @@ The stack runs four images. Two are stock, two are Indiekit's:
 
 | Image | Size |
 |---|---|
-| `ghcr.io/getindiekit/indiekit:beta` | 718 MB when built locally from the pull request that adds it; not yet published |
+| `ghcr.io/getindiekit/indiekit:beta` | 458 MB when built here; not yet public |
 | `site` (built from `site.Dockerfile`) | 488 MB, of which the `node:24-alpine` base is 234MB and the theme's dependencies 175 MB |
 | `mongo:8` | stock image |
 | `caddy:2-alpine` | stock image |
