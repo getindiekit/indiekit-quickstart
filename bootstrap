@@ -5,7 +5,7 @@ import { createInterface } from "node:readline/promises";
 import process from "node:process";
 import { parseArgs } from "node:util";
 
-import { baseComposeFile, deriveSiteHost, escapeForCompose, generateSecret, LOOKS, missingSettings, parseExtras, readEnv, renderEnv, renderExtras, renderSiteJson } from "./bootstrap.lib.mjs";
+import { addSettings, baseComposeFile, deriveSiteHost, escapeForCompose, generateSecret, LOOKS, missingSettings, parseExtras, readEnv, renderEnv, renderExtras, renderSiteJson } from "./bootstrap.lib.mjs";
 
 const { force, extra, demo, clean } = parseArgs({
   strict: false,
@@ -173,9 +173,10 @@ const askHidden = async (prompt) => {
 // may wait: the plugins start without their settings, and their page says what to do.
 const askSettings = async () => {
   const answers = {};
-  for (const { name, question, secret } of missingSettings(currentEnv, extras, catalog)) {
+  for (const { name, question, help, secret } of missingSettings(currentEnv, extras, catalog)) {
     let answer = process.stdin.isTTY ? "" : (process.env[name] ?? "").trim();
     try {
+      if (process.stdin.isTTY && help) console.log(help);
       if (process.stdin.isTTY) answer = (await (secret ? askHidden : rawQuestion)(`${question} (Enter to do it later): `)).trim();
     } catch (error) {
       if (!(error instanceof Eof)) throw error;
@@ -316,7 +317,7 @@ const samples = readdirSync("content", { withFileTypes: true })
 // the secret stay as they are.
 if (isChange) {
   let env = currentEnv;
-  if (extra) env = renderEnv(env, await askSettings());
+  if (extra) env = renderEnv(addSettings(env, extras, catalog), await askSettings());
   if (demo || clean) env = renderEnv(env, { DEMO: demo ? 1 : 0 });
 
   let identity;
@@ -383,7 +384,7 @@ const passwordSecret = hashPassword(password, {
 
 writeFileSync(
   ".env",
-  withExtras(renderEnv(readFileSync(".env.example", "utf8"), {
+  withExtras(renderEnv(addSettings(readFileSync(".env.example", "utf8"), extras, catalog), {
     SITE_URL: siteUrl,
     SITE_HOST: siteHost,
     SECRET: secret,

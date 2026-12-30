@@ -37,6 +37,7 @@
       {
         "name": "GITHUB_TOKEN",
         "question": "GitHub token (optional, raises GitHub's limit of 60 requests an hour)",
+        "help": "Create one at https://github.com/settings/tokens",
         "secret": true
       }
     ]
@@ -60,6 +61,7 @@
       {
         "name": "FUNKWHALE_TOKEN",
         "question": "Funkwhale access token",
+        "help": "On your server: Settings, Applications, with read permissions",
         "required": true,
         "secret": true
       }
@@ -79,6 +81,7 @@
       {
         "name": "LASTFM_API_KEY",
         "question": "Last.fm API key (its owner needs a paid Last.fm Pro subscription)",
+        "help": "Create one at https://www.last.fm/api/account/create",
         "required": true,
         "secret": true
       }
@@ -93,6 +96,7 @@
       {
         "name": "YOUTUBE_API_KEY",
         "question": "YouTube API key",
+        "help": "Free, from https://console.cloud.google.com/apis/credentials, with the YouTube Data API v3 enabled",
         "required": true,
         "secret": true
       },
@@ -146,11 +150,13 @@
       {
         "name": "LINKEDIN_CLIENT_ID",
         "question": "Client ID of your LinkedIn app",
+        "help": "Create the app at https://www.linkedin.com/developers/apps/new",
         "required": true
       },
       {
         "name": "LINKEDIN_CLIENT_SECRET",
         "question": "Client secret of your LinkedIn app",
+        "help": "On the Auth page of your app",
         "required": true,
         "secret": true
       }

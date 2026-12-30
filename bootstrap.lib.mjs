@@ -105,6 +105,27 @@ export const missingSettings = (env, names, catalog) =>
     .filter(({ name, required }) => !new RegExp(`^${name}=${required ? "." : ""}`, "m").test(env));
 
 /**
+ * List the settings of the chosen extras in .env, each under a comment that says
+ * what it is and where to get it. Those already there stay as they are.
+ * @param {string} env - Contents of .env
+ * @param {Array<string>} names - Chosen extras
+ * @param {object} catalog - Contents of extras.json
+ * @returns {string} Contents for .env
+ */
+export const addSettings = (env, names, catalog) => {
+  let output = env;
+
+  for (const extra of names) {
+    const lines = (catalog[extra].settings ?? [])
+      .filter(({ name }) => !new RegExp(`^${name}=`, "m").test(output))
+      .flatMap(({ name, question, help }) => [`# ${question}`, ...(help ? [`# ${help}`] : []), `${name}=`]);
+    if (lines.length > 0) output = `${output.trimEnd()}\n\n# ${extra}\n${lines.join("\n")}\n`;
+  }
+
+  return output;
+};
+
+/**
  * The extras named on the command line
  * @param {string} answer - Comma-separated names, or `none`
  * @param {object} catalog - Contents of extras.json

@@ -457,7 +457,7 @@ check("the password hash survives Docker Compose's env interpolation", () => {
   }
 });
 
-import { baseComposeFile, missingSettings, parseExtras, readEnv, renderExtras } from "../bootstrap.lib.mjs";
+import { addSettings, baseComposeFile, missingSettings, parseExtras, readEnv, renderExtras } from "../bootstrap.lib.mjs";
 import { EXTRA_PAGES, POST_EXTRAS } from "../site/_11ty/sitePages.js";
 
 const catalog = JSON.parse(readFileSync("extras.json", "utf8"));
@@ -481,6 +481,15 @@ check("a setting is asked for until it is answered; an optional one may be empty
   assert.deepEqual(names(""), ["GITHUB_USERNAME", "GITHUB_TOKEN"]);
   assert.deepEqual(names("GITHUB_USERNAME=\nGITHUB_TOKEN=\n"), ["GITHUB_USERNAME"]);
   assert.deepEqual(names("GITHUB_USERNAME=ada\nGITHUB_TOKEN=\n"), []);
+});
+
+check(".env lists an extra's settings, each with what it is, once, and keeps the answers", () => {
+  const env = addSettings("SITE_URL=http://localhost\nGITHUB_USERNAME=ada\n", ["cv", "github", "youtube"], catalog);
+  assert.equal(env.match(/^GITHUB_USERNAME=.*$/gm).join(), "GITHUB_USERNAME=ada");
+  assert.match(env, /^# github\n# GitHub token \(optional.*\n# Create one at https:.*\nGITHUB_TOKEN=$/m);
+  assert.match(env, /^# youtube\n# YouTube API key\n# .*\nYOUTUBE_API_KEY=\n# .*\nYOUTUBE_CHANNEL_HANDLE=$/m);
+  assert.doesNotMatch(env, /^# cv$/m, "cv has no settings");
+  assert.equal(addSettings(env, ["github", "youtube"], catalog), env, "listed twice");
 });
 
 check("bootstrap asks for an extra's settings, hides the secret, and asks once", () => {
