@@ -56,6 +56,9 @@ jobs:
         env:
           INDIEKIT_PASSWORD: not-a-secret
 
+      # Some of GitHub's machines have a proxy of their own on port 443.
+      - run: sed -i 's/^HTTPS_PORT=.*/HTTPS_PORT=8443/' .env
+
       - run: docker compose up -d
 
       - name: the demo is there, and so is the sign-in page
