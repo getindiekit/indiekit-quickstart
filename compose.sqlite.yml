@@ -9,7 +9,7 @@ services:
     depends_on: !reset []
     environment:
       MONGO_URL: !reset null
-      DATABASE_URL: file:/app/data/indiekit.db
+      SQLITE_FILE: /app/data/indiekit.db
     volumes:
       # A bind mount, not a named volume: Indiekit runs as your own uid, and a
       # named volume is created owned by root, so SQLite cannot create the file

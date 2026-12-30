@@ -51,7 +51,7 @@ export default {
 		// image yet, so naming it unconditionally would stop the default stack
 		// starting. The MongoDB adapter is installed by default and so is absent
 		// here, like the endpoints above.
-		...(env.DATABASE_URL ? ["@indiekit/adapter-sqlite"] : []),
+		...(env.SQLITE_FILE ? ["@indiekit/adapter-sqlite"] : []),
 		"@indiekit/preset-eleventy",
 		"@indiekit/store-file-system",
 		"@indiekit/post-type-repost",
