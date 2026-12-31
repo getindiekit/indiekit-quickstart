@@ -54,7 +54,8 @@ build() {
 # The stack starts all at once, and the pages of the extras need Indiekit. Without
 # this they would say for 15 minutes that it did not answer. After a minute, build
 # anyway: the posts do not need it.
-if [ -n "${EXTRAS:-}" ]; then
+# The demo has sample data to fall back on, and only asks INDIEKIT_DATA_URL.
+if [ -n "${EXTRAS:-}" ] && { [ "${DEMO:-0}" != "1" ] || [ -n "${INDIEKIT_DATA_URL:-}" ]; }; then
 	tries=0
 	until wget -q -T 2 -O /dev/null "${INDIEKIT_DATA_URL:-$SITE_URL}/session/login" || [ "$tries" -ge 60 ]; do
 		tries=$((tries + 1))
