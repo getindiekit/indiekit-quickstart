@@ -13,7 +13,8 @@ export SITE_FIXTURE="/config/site.json,/tmp/site.url.json"
 # store from the copy the image keeps, in place of any from an earlier version.
 # The build uses the theme's demo identity, webmentions and plugin data instead
 # of site.json, of which only the look and its settings are kept, and has the page
-# of every optional plugin, installed or not.
+# of every optional plugin, installed or not. An installed plugin that has data of
+# its own shows that.
 if [ "${DEMO:-0}" = "1" ]; then
 	rm -f /site/content/*/fixture-demo-*
 	for d in articles bookmarks likes notes photos replies pages audio events jams reposts rsvps videos; do
@@ -53,7 +54,8 @@ build() {
 # The stack starts all at once, and the pages of the extras need Indiekit. Without
 # this they would say for 15 minutes that it did not answer. After a minute, build
 # anyway: the posts do not need it.
-if [ -n "${EXTRAS:-}" ] && [ "${DEMO:-0}" != "1" ]; then
+# The demo has sample data to fall back on, and only asks INDIEKIT_DATA_URL.
+if [ -n "${EXTRAS:-}" ] && { [ "${DEMO:-0}" != "1" ] || [ -n "${INDIEKIT_DATA_URL:-}" ]; }; then
 	tries=0
 	until wget -q -T 2 -O /dev/null "${INDIEKIT_DATA_URL:-$SITE_URL}/session/login" || [ "$tries" -ge 60 ]; do
 		tries=$((tries + 1))

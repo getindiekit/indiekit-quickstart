@@ -216,7 +216,7 @@ docker compose up -d
 ```
 
 It has posts of every type, photos, a film, replies, and the page of every optional
-plugin with sample data, without installing one. Posting works: sign in at
+plugin with sample data, without installing one. A plugin you do install shows its own data as soon as it has some. Posting works: sign in at
 `SITE_URL/posts` and your note appears next to the samples. Only the `theme` part of
 `site.json` is read, so you can try each look on them.
 
