@@ -7,7 +7,7 @@
   },
   "blogroll": {
     "package": "@rmdes/indiekit-endpoint-blogroll",
-    "version": "1.2.1",
+    "version": "1.3.0",
     "path": "/blogrollapi",
     "page": "/blogroll/"
   },
